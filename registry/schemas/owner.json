@@ -1,0 +1,23 @@
+{"$schema": "https://json-schema.org/draft/2020-12/schema", "title": "Owner entry", "type": "object",
+ "additionalProperties": false,
+ "required": ["id", "version", "name", "voice", "goal", "rules", "lineage"],
+ "properties": {
+  "id": {"type": "string", "pattern": "^[a-z][a-z0-9-]{1,40}$"}, "version": {"type": "integer", "minimum": 1},
+  "name": {"type": "string"}, "reach": {"type": "string"}, "stand_in": {"type": "string"}, "voice": {"type": "string"},
+  "goal": {"type": "object", "additionalProperties": false, "required": ["text", "measure", "target", "days"],
+   "properties": {"text": {"type": "string"}, "measure": {"enum": ["calls_booked", "pilots_ordered"]},
+    "target": {"type": "integer", "minimum": 1}, "days": {"type": "integer", "minimum": 1}}},
+  "rules": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false,
+   "required": ["id", "text", "owner", "scope", "since"],
+   "properties": {"id": {"type": "string"}, "text": {"type": "string"}, "owner": {"type": "string"},
+    "scope": {"type": "string", "pattern": "^(business|product:[a-z0-9-]+|agent:[a-z0-9-]+)$"}, "since": {"type": "string"},
+    "check": {"type": "object", "required": ["type"], "oneOf": [
+      {"properties": {"type": {"const": "needs_approval"}, "tools": {"type": "array", "items": {"type": "string"}}}, "required": ["tools"], "additionalProperties": false},
+      {"properties": {"type": {"const": "max_unanswered"}, "value": {"type": "integer", "minimum": 1}}, "required": ["value"], "additionalProperties": false},
+      {"properties": {"type": {"const": "min_gap_days"}, "value": {"type": "number", "minimum": 0}}, "required": ["value"], "additionalProperties": false},
+      {"properties": {"type": {"const": "blocked"}, "names": {"type": "array", "items": {"type": "string"}}}, "required": ["names"], "additionalProperties": false},
+      {"properties": {"type": {"const": "spend_per_day"}, "usd": {"type": "number", "exclusiveMinimum": 0}}, "required": ["usd"], "additionalProperties": false},
+      {"properties": {"type": {"const": "forbidden_words"}, "words": {"type": "array", "items": {"type": "string"}}}, "required": ["words"], "additionalProperties": false},
+      {"properties": {"type": {"const": "built_in"}, "name": {"enum": ["opt_out", "price", "claims", "kill_switch"]}}, "required": ["name"], "additionalProperties": false}]}}}},
+  "lineage": {"type": "array", "minItems": 1, "items": {"type": "object", "additionalProperties": false, "required": ["version", "by", "why", "at"],
+   "properties": {"version": {"type": "integer"}, "by": {"type": "string"}, "why": {"type": "string"}, "at": {"type": "string"}}}}}}

@@ -1,0 +1,6 @@
+httpx==0.29.0
+jsonschema==4.26.0
+mcp==1.30.0
+PyYAML==6.0.5
+pytest==9.2.0
+uvicorn==0.57.0
