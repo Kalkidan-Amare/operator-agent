@@ -1,0 +1,13 @@
+# USD per 1M tokens: reference list prices recorded in weeks 1 and 2. Free endpoints are priced too, so the cost
+# report shows what the same work would cost. rpm is our own pacing.
+nemotron-lightning: {provider: nvidia, wire_id: nvidia/nemotron-3.5-lightning-30b-a3b, input: 0.08, output: 0.20, rpm: 20}
+nemotron-super:
+  provider: nvidia
+  wire_id: nvidia/nemotron-3.5-super-vl-120b-a12b
+  extra_body: {chat_template_kwargs: {enable_thinking: false}}
+  input: 0.30
+  output: 0.90
+  rpm: 20
+nemotron-ultra: {provider: nvidia, wire_id: nvidia/nemotron-3-ultra-550b-a55b, input: 0.60, output: 1.80, rpm: 20}
+gemini-flash-lite: {provider: gemini, wire_id: gemini-3.1-flash-lite, reasoning_effort: low, thinking_headroom: 4000, input: 0.25, output: 1.50, rpm: 10}
+gemini-flash: {provider: gemini, wire_id: gemini-3-flash-preview, reasoning_effort: low, thinking_headroom: 8000, input: 0.50, output: 3.00, rpm: 5}

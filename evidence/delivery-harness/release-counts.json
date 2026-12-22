@@ -1,0 +1,9 @@
+{
+ "from": "releases.jsonl",
+ "counts": {
+  "new_product, local practice": 14,
+  "change, local practice": 12,
+  "new_product, Sim Hours": 4,
+  "change, Sim Hours": 4
+ }
+}

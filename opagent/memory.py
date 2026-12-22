@@ -1,0 +1,59 @@
+"""Memory in three scopes: prospect, work, business. Each entry holds its source, its time and what replaced it."""
+from __future__ import annotations
+
+from .store import Store
+
+SCOPES = ("prospect", "work", "business")
+
+
+class Memory:
+    def __init__(self, store: Store, now):
+        self.s, self.now = store, now
+
+    def write(self, scope: str, subject: str, kind: str, text: str, source: str, by: str,
+              replaces: int | None = None, status: str | None = None) -> int:
+        """The same text from the same source is one entry, so a replayed step writes nothing new."""
+        if scope not in SCOPES:
+            raise ValueError(f"unknown memory scope {scope!r}")
+        if not source:
+            raise ValueError("a memory entry needs its source")
+        with self.s.tx():
+            old = self.s.row("SELECT id FROM memory WHERE scope=? AND subject=? AND kind=? AND text=? AND source=?",
+                             scope, subject, kind, text, source)
+            if old:
+                return old["id"]
+            new = self.s.insert("memory", scope=scope, subject=subject, kind=kind, text=text, source=source,
+                                at=self.now(), by_agent=by, status=status)
+            if replaces is not None:
+                done = self.s.run("UPDATE memory SET replaced_by=? WHERE id=? AND scope=? AND subject=? "
+                                  "AND replaced_by IS NULL AND forgotten_at IS NULL", new, replaces, scope, subject)
+                if not done:
+                    raise ValueError(f"entry {replaces} is not a live entry of {scope}/{subject}")
+            return new
+
+    def live(self, scope: str, subject: str, kind: str | None = None) -> list[dict]:
+        return self.s.rows("SELECT * FROM memory WHERE scope=? AND subject=? AND replaced_by IS NULL AND "
+                           "forgotten_at IS NULL AND (? IS NULL OR kind=?) ORDER BY id", scope, subject, kind, kind)
+
+    def open_commitments(self, prospect_id: str | None = None) -> list[dict]:
+        return self.s.rows("SELECT * FROM memory WHERE kind='commitment' AND status='open' AND replaced_by IS NULL "
+                           "AND forgotten_at IS NULL AND (? IS NULL OR subject=?) ORDER BY id", prospect_id, prospect_id)
+
+    def close_commitment(self, id_: int, prospect_id: str) -> bool:
+        return bool(self.s.run("UPDATE memory SET status='done' WHERE id=? AND subject=? AND kind='commitment'",
+                               id_, prospect_id))
+
+    def forget(self, prospect_id: str, why: str) -> int:
+        """Erases what we hold on a prospect. Only the do-not-contact mark stays, or we would write to them again."""
+        at = self.now()
+        with self.s.tx():
+            n = self.s.run("UPDATE memory SET text='', source='erased', forgotten_at=? WHERE scope='prospect' AND "
+                           "subject=? AND forgotten_at IS NULL", at, prospect_id)
+            self.s.run("UPDATE messages SET subject='', body='' WHERE prospect_id=?", prospect_id)
+            self.s.run("UPDATE events SET payload='{}' WHERE prospect_id=? AND state='done'", prospect_id)
+            self.s.run("UPDATE runs SET checkpoint='{}' WHERE state='done' AND event_id IN "
+                       "(SELECT id FROM events WHERE prospect_id=?)", prospect_id)
+            self.s.run("UPDATE outbox SET args='{}' WHERE prospect_id=? AND state IN ('confirmed','void','refused')",
+                       prospect_id)
+            self.write("work", prospect_id, "forgotten", f"{n} entries erased", why, "code")
+        return n

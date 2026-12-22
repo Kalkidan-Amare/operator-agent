@@ -1,0 +1,31 @@
+id: repository-audit
+version: 1
+status: live
+owner: selam-tadesse
+name: Repository audit
+delivers:
+  what: A two-page report on one code repository, with each finding linked to a file and one thing to fix first
+  for_whom: Teams with an existing backlog that want to know where the risk is before they add people or tools
+fit_signs:
+- They have an existing repository and worry about its state
+- They want a small first step before any larger work
+offer:
+  currency: USD
+  prices:
+  - {id: audit, unit: report, amount: 350, includes: One repository and one report. No code is changed.}
+  terms:
+  - A person writes the report. It is not made by the delivery harness.
+  discounts: []
+evidence:
+- {id: sample-report, claim: 'We can share a sample report, written on our own harness, so you can see the form.', file: evidence/repository-audit/sample-audit.md, source: whole file, measured: '2026-12-23'}
+limits:
+- No customer has bought an audit yet.
+- It is not a security certification or a penetration test.
+- It does not change any code.
+delivery_channel: {kind: manual, tools: [submit_order, order_status], order_fields: [order_id, client_name, request_text]}
+capacity: {pilots_at_once: 2, lead_time_days: 5}
+objections:
+- {asked: 'Is this a security audit?', answer: 'No. It is a report on the state of the repository, not a certification.', claims: []}
+- {asked: 'What will we get?', answer: Two pages. Each finding names a file. We can send a sample., claims: [sample-report]}
+lineage:
+- {version: 1, by: selam-tadesse, why: Second product. Added as an entry only., at: '2026-12-23'}

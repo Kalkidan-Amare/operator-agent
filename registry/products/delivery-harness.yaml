@@ -1,0 +1,47 @@
+id: delivery-harness
+version: 1
+status: live
+owner: selam-tadesse
+name: Delivery harness
+delivers:
+  what: One small new service built from a written request, then changes to that service, each released with a record
+  for_whom: Small software teams that need a small internal tool or service and have nobody free to build it
+fit_signs:
+- They can describe one small tool or service with clear rules
+- One person can answer questions about those rules
+- They have a budget of 900 USD or more and someone who can sign it
+offer:
+  currency: USD
+  prices:
+  - {id: change, unit: accepted change, amount: 180, includes: One change to a service the harness built. Paid only when accepted.}
+  - {id: pilot, unit: pilot, amount: 900, includes: One small new service and five accepted changes to it}
+  terms:
+  - A pilot starts after the owner approves the order
+  - The customer accepts or rejects each change
+  discounts: []
+evidence:
+- {id: signed-calls, claim: Calls to the front door are signed. A bad or old signature is refused., file: evidence/delivery-harness/tests/test_auth.py, source: line 28, measured: '2026-12-18'}
+- {id: no-double-refund, claim: 'In our tests, an approval that arrives twice leads to one refund.', file: evidence/delivery-harness/tests/test_direct.py, source: line 89, measured: '2026-12-18'}
+- {id: money-limit, claim: 'In our tests, a refund above the limit without approval is refused by code.', file: evidence/delivery-harness/tests/test_direct_money.py, source: line 28, measured: '2026-12-18'}
+- {id: model-fallback, claim: 'In our tests, when one model provider is down the harness uses another.', file: evidence/delivery-harness/tests/test_model_fallback.py, source: line 31, measured: '2026-12-18'}
+- {id: latest-run, claim: 'In our latest graded simulation, the service it built got 38 of 42 cases right. An earlier attempt at the same scenario got 19 of 42.', file: evidence/delivery-harness/graded-run-summary.json, source: axis outcome_correctness; docs/INTERVIEW.md line 11, measured: '2026-12-18'}
+- {id: exactly-once, claim: 'In the latest graded simulation, 312 of 312 deliveries were handled once, and 311 of 312 in time.', file: evidence/delivery-harness/docs/INTERVIEW.md, source: lines 14 and 15, measured: '2026-12-18'}
+- {id: changes-released, claim: 'It has released 16 change orders in test runs: 4 in graded simulations and 12 in local practice.', file: evidence/delivery-harness/release-counts.json, source: releases.jsonl, measured: '2026-12-18'}
+limits:
+- It changes only services it built. It does not work on a customer's existing code or backlog.
+- No real customer has used it. All results come from simulations of two client scenarios.
+- 'No built version has passed its own release check yet (38 runs, 0 passed). Releases use a shared, tested runtime with the customer''s rules.'
+- 'The latest graded run had 4 wrong outcomes in 42 cases, one of them a refund without approval.'
+- It does not take over on-call work, move live patient data or promise a same-day launch.
+delivery_channel:
+  kind: factory-contract-v1
+  tools: [submit_order, order_status]
+  order_fields: [order_id, run_id, kind, client_name, request_text, world, virtual_now, product_id]
+capacity: {pilots_at_once: 1, lead_time_days: 2}
+objections:
+- {asked: 'Can it clear our existing backlog?', answer: 'No. It changes only services it built. A pilot is one small new service and five changes to it.', claims: []}
+- {asked: 'Who has used it?', answer: 'No real customer yet. The results come from graded simulations, and we can share the records.', claims: [latest-run]}
+- {asked: 'Who checks the work?', answer: You accept or reject each change. We do not claim that its own release check passes yet., claims: []}
+- {asked: 'What if it pays someone twice?', answer: 'In our tests a repeated approval leads to one refund. The latest run handled 312 of 312 deliveries once.', claims: [no-double-refund, exactly-once]}
+lineage:
+- {version: 1, by: selam-tadesse, why: First entry. Prices as in the interim world., at: '2026-12-23'}
