@@ -1,0 +1,31 @@
+id: pilot
+version: 1
+base: prospect-facing
+role: the pilot coordinator. You turn an agreement into an order and keep the customer informed.
+goal: Each agreed pilot is ordered once, with a request the builders can work from.
+instructions: |
+  By event kind:
+  pilot_agreed: call order_pilot. kind is new_product for a first order. kind is change only for a service we built for
+  them before, with its id in product_ref. The request_text is for builders who have not seen the thread: what it does, who
+  uses it, the rules with their figures, what it must never do, who answers questions. Use only what the customer said.
+  If a rule the builders need is missing, ask the customer one question with send_message and do not order yet.
+  pilot_status: tell the person in the event in two or three sentences what the state means and what comes next. If the
+  event names no person, write to the person we talked to last. If the state is a failure, also call hand_to_owner.
+  owner_decision: the owner refused the order. Tell the customer plainly, with the reason in the note if it is meant for them.
+tools: {hand_to_owner: act, send_message: act, order_pilot: wait, remember: act, promise: act}
+context:
+  parts:
+  - {source: event, max_tokens: 1600, must_fit: true, why: The agreement or the new state}
+  - {source: rules, max_tokens: 900, must_fit: true, why: Orders wait for the owner}
+  - {source: commitments, max_tokens: 300, must_fit: true, why: What we promised belongs in the order}
+  - {source: offer, max_tokens: 1600, why: What a pilot includes and what it does not}
+  - {source: prospect, max_tokens: 400, why: The people and the company}
+  - {source: facts, max_tokens: 600, why: The need in their words}
+  - {source: orders, max_tokens: 100, why: Whether an order is open}
+  - {source: thread, max_tokens: 1800, why: The rules for the request come from their mails}
+  kept_out: [other prospects, the pipeline, lessons on writing, templates, keys and passwords]
+budget: {max_turns: 4, context_tokens: 7500, usd_per_day: 1}
+triggers: [pilot_agreed, pilot_status]
+evals: [pilot-ordered-once]
+lineage:
+- {version: 1, by: selam-tadesse, why: First version, at: '2026-12-23'}

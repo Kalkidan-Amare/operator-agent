@@ -11,7 +11,7 @@ goal:
   days: 28
 rules:
 - {id: R1, text: Never write to a person who asked to be left alone. No exceptions., owner: selam-tadesse, scope: business, since: '2026-12-20', check: {type: built_in, name: opt_out}}
-- {id: R2, text: At most one message to a person every three days unless they wrote first., owner: selam-tadesse, scope: business, since: '2026-12-20', check: {type: min_gap_days, value: 3}}
+- {id: R2, text: At most one message to a person every three days unless they wrote first. An answer we owe them and news on their own order do not count., owner: selam-tadesse, scope: business, since: '2026-12-20', check: {type: min_gap_days, value: 3}}
 - {id: R3, text: Only the owner approves a price or a discount. The list price in the product entry is approved., owner: selam-tadesse, scope: business, since: '2026-12-20', check: {type: built_in, name: price}}
 - {id: R4, text: Every claim about a product names an evidence file from its entry., owner: selam-tadesse, scope: business, since: '2026-12-20', check: {type: built_in, name: claims}}
 - {id: R5, text: 'Pilot orders wait for owner approval, then go out within one hour.', owner: selam-tadesse, scope: business, since: '2026-12-20', check: {type: needs_approval, tools: [order_pilot]}}

@@ -11,7 +11,7 @@ class Memory:
         self.s, self.now = store, now
 
     def write(self, scope: str, subject: str, kind: str, text: str, source: str, by: str,
-              replaces: int | None = None, status: str | None = None) -> int:
+              replaces: int | None = None, status: str | None = None, due: str | None = None) -> int:
         """The same text from the same source is one entry, so a replayed step writes nothing new."""
         if scope not in SCOPES:
             raise ValueError(f"unknown memory scope {scope!r}")
@@ -23,7 +23,7 @@ class Memory:
             if old:
                 return old["id"]
             new = self.s.insert("memory", scope=scope, subject=subject, kind=kind, text=text, source=source,
-                                at=self.now(), by_agent=by, status=status)
+                                at=self.now(), by_agent=by, status=status, due=due)
             if replaces is not None:
                 done = self.s.run("UPDATE memory SET replaced_by=? WHERE id=? AND scope=? AND subject=? "
                                   "AND replaced_by IS NULL AND forgotten_at IS NULL", new, replaces, scope, subject)
