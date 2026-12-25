@@ -11,6 +11,7 @@ from __future__ import annotations
 
 import json
 import re
+import threading
 from dataclasses import dataclass
 from typing import Callable
 
@@ -75,6 +76,8 @@ class Actions:
     def __init__(self, store: Store, registry: Registry, memory: Memory, policy: Policy, service, now, add_event, checker=None):
         self.s, self.r, self.m, self.p, self.service, self.now = store, registry, memory, policy, service, now
         self.add_event, self.checker = add_event, checker
+        self._sending: dict[str, threading.RLock] = {}
+        self._sending_lock = threading.Lock()
         s = Tool
         self.tools: dict[str, Tool] = {
             "send_message": s("Send one mail to a person of this prospect.",
@@ -195,7 +198,18 @@ class Actions:
         if self.s.row("SELECT 1 FROM events WHERE kind='owner_message' AND state IN ('new','running')"):
             raise Stopped("an owner change comes first")
 
-    def deliver(self, key: str) -> str:
+    def deliver(self, key: str, wait_s: float = 120) -> str:
+        """One thread at a time for each row: a flush must not send what a worker is sending right now."""
+        with self._sending_lock:
+            lock = self._sending.setdefault(key, threading.RLock())
+        if not lock.acquire(timeout=wait_s):
+            return "sending"
+        try:
+            return self._deliver(key)
+        finally:
+            lock.release()
+
+    def _deliver(self, key: str) -> str:
         row = self.s.row("SELECT * FROM outbox WHERE key=?", key)
         if row["state"] not in ("intent", "sending"):
             return row["state"]
@@ -253,7 +267,7 @@ class Actions:
         for r in self.s.rows("SELECT key FROM outbox WHERE state IN ('intent','sending') AND (retry_at IS NULL OR retry_at<=?) "
                              "ORDER BY tool NOT IN ('request_approval','tell_owner','report'), at, rowid", self.now()):
             try:
-                n += self.deliver(r["key"]) == "confirmed"
+                n += self.deliver(r["key"], wait_s=0) == "confirmed"
             except Stopped:
                 continue
         return n

@@ -6,10 +6,9 @@ Phase: units | Branch: core-executor (main is at 7374de8)
 - [~] policy, actions with outbox, executor, 7 agent record files, `tests/test_executor.py`: written, 59 tests pass, not reviewed
 - [ ] independent review, `market/` simulator and owner script, evals s1-s4, live model calls, Sim Hours adapter, documents
 ## Next actions (exact, in order)
-1. The 3 failures are fixed: `scripts/test.sh` runs all 59 tests in 4 parallel parts, all pass (25 Dec 17:00).
-2. Sim Hours adapter: `mcpclient.py`, `relay.py` written (no tests yet), endpoint registered, contract check passes. Next `simhours.py`, see `../../HANDOFF-10x.md`.
-3. Review of the branch by another agent (also confirms `../DECISIONS-LOG.md`), then merge to main.
-4. `market/`, evals, documents (PLAN.md).
+1. Practice run 3 on Sim Hours as soon as the link is good, see `../../HANDOFF-10x.md`.
+2. Review of the branch by another agent (also confirms `../DECISIONS-LOG.md`), then merge to main.
+3. `market/`, evals, documents (PLAN.md).
 ## Running services
 - none
 ## Paused

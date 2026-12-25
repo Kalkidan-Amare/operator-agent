@@ -41,8 +41,10 @@ def price(model: str, tin: int, tout: int) -> float:
 class Models:
     """The one door to a model. Tests pass their own object with the same `chat`."""
 
-    def __init__(self, rounds: int = 2, wait_s: float = 15, sleep=time.sleep):
+    def __init__(self, rounds: int = 2, wait_s: float = 15, sleep=time.sleep, log=lambda kind, **_: None):
         self.rounds, self.wait_s, self.sleep = rounds, wait_s, sleep
+        self.log = log
+        self.http = httpx.Client(limits=httpx.Limits(keepalive_expiry=120))  # one connection for many calls: a new one can cost seconds
         self._last: dict[str, float] = {}
         self._turn = 0
         self._lock = threading.Lock()
@@ -59,35 +61,45 @@ class Models:
             return os.environ["NVIDIA_API_KEY"]
         raise ModelError(f"no key set for {provider}")
 
-    def _pace(self, model: str) -> None:
+    def _pace(self, model: str, urgent: bool = True) -> None:
+        """Urgent calls queue for the next slots. The others take a slot only when it is free now, so they never hold up a reply."""
         gap = 60.0 / SPECS[model].get("rpm", 10)
-        with self._lock:
-            start = max(time.time(), self._last.get(model, 0) + gap)
-            self._last[model] = start
+        while True:
+            with self._lock:
+                start = max(time.time(), self._last.get(model, 0) + gap)
+                if urgent or start <= time.time():
+                    self._last[model] = start
+                    break
+            self.sleep(0.2)
         self.sleep(max(0.0, start - time.time()))
 
-    def chat(self, chain: list[str], messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 1500) -> Reply:
+    def chat(self, chain: list[str], messages: list[dict], *, temperature: float = 0.2, max_tokens: int = 1500,
+             urgent: bool = True) -> Reply:
         errors = []
         for rnd in range(self.rounds):
             if rnd:
                 self.sleep(self.wait_s)
             for model in chain:
+                began = time.time()
                 try:
-                    return self._once(model, messages, temperature, max_tokens)
+                    reply = self._once(model, messages, temperature, max_tokens, urgent)
+                    self.log("model", model=model, urgent=urgent, seconds=round(time.time() - began, 1))
+                    return reply
                 except (httpx.HTTPError, ValueError, KeyError, IndexError, ModelError) as exc:
+                    self.log("model", model=model, urgent=urgent, seconds=round(time.time() - began, 1), failed=f"{type(exc).__name__} {str(exc)[:80]}")
                     errors.append(f"{model}: {type(exc).__name__} {str(exc)[:120]}")
         raise ModelError("; ".join(errors[-len(chain):]))
 
-    def _once(self, model: str, messages: list[dict], temperature: float, max_tokens: int) -> Reply:
+    def _once(self, model: str, messages: list[dict], temperature: float, max_tokens: int, urgent: bool = True) -> Reply:
         s = SPECS[model]
         key = self._key(s["provider"])
-        self._pace(model)
+        self._pace(model, urgent)
         body = {"model": s["wire_id"], "messages": messages, "temperature": temperature, "max_tokens": max_tokens,
                 "response_format": {"type": "json_object"}, **(s.get("extra_body") or {})}
         if s["provider"] == "gemini":  # hidden thinking counts against max_tokens
             body["reasoning_effort"] = s.get("reasoning_effort", "low")
             body["max_tokens"] = max_tokens + s.get("thinking_headroom", 8000)
-        r = httpx.post(f"{ENDPOINTS[s['provider']]}/chat/completions", json=body, timeout=httpx.Timeout(90, connect=15),
+        r = self.http.post(f"{ENDPOINTS[s['provider']]}/chat/completions", json=body, timeout=httpx.Timeout(25 if urgent else 90, connect=10),
                        headers={"Authorization": f"Bearer {key}"})
         if r.status_code >= 400:
             raise ValueError(f"status {r.status_code}")  # no body: an error page can echo the request

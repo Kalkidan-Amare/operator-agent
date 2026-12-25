@@ -7,6 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
+import re
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from .actions import DONE_ORDERS, Actions, AuthFailed, Refused, ServiceDown, Step, Stopped
@@ -37,6 +38,7 @@ class Executor:
         self.p = Policy(store, registry, clock.now)
         self.ctx = Context(store, registry, self.m, clock.now)
         self.workers, self.checker_id = workers, checker
+        self.supported: set[str] = set()  # templates the second reader has passed
         self.a = Actions(store, registry, self.m, self.p, service, clock.now, self.add_event, self._check if checker else None)
         if not self.s.get_meta("started"):
             self.s.set_meta("started", clock.now())
@@ -136,7 +138,9 @@ class Executor:
             waiting = self.s.row("SELECT 1 FROM events WHERE kind='owner_message' AND state='new'")
             if self.p.stopped() or any(r["kind"] == "owner_message" for r in running) or (waiting and running):
                 return None
-            e = self.s.row(f"SELECT * FROM events e WHERE state='new' AND (retry_at IS NULL OR retry_at<=?) AND (?=0 OR kind='owner_message') "
+            slow = sum(r["kind"] not in FIRST for r in running)  # one worker stays free for a reply
+            only = "AND kind IN ({})".format(",".join(f"'{k}'" for k in FIRST)) if slow >= max(1, self.workers - 1) else ""
+            e = self.s.row(f"SELECT * FROM events e WHERE state='new' {only} AND (retry_at IS NULL OR retry_at<=?) AND (?=0 OR kind='owner_message') "
                            "AND NOT EXISTS (SELECT 1 FROM events r WHERE r.state='running' AND r.prospect_id=e.prospect_id) "
                            f"ORDER BY CASE kind {order} ELSE 9 END, at, rowid LIMIT 1", self.clock.now(), 1 if waiting else 0)
             if e:
@@ -237,7 +241,7 @@ class Executor:
             raise ModelError(why)
         m = agent["model"]
         reply = self.models.chat([m["name"], *m.get("fallback", [])], cp["messages"], temperature=m.get("temperature", 0.2),
-                                 max_tokens=m.get("max_output_tokens", 1500))
+                                 max_tokens=m.get("max_output_tokens", 1500), urgent=e["kind"] in FIRST)
         try:
             answer = parse_json(reply.text)
             actions = [x for x in answer.get("actions") or [] if isinstance(x, dict)]
@@ -277,10 +281,15 @@ class Executor:
     def _check(self, st: Step, text: str, products: list[dict], claims: list[str], extra: list[str]) -> tuple[bool | None, list[str]]:
         """A second model reads the message against the entry. None when no answer came."""
         c = self.r.get("agent", self.checker_id)
+        text = self._without_reader(st.prospect, text)
+        # a template that passed is the same text when code has filled in only the reader's name and company
+        mark = j([" ".join(text.replace("{line}", " ").split()), [f"{p['id']}@{p['version']}" for p in products], sorted(claims)])
+        if mark in self.supported:
+            return True, []
         try:
             r = self.models.chat([c["model"]["name"], *c["model"].get("fallback", [])],
                                  checker_messages(c["instructions"], text, products, claims, extra), temperature=0,
-                                 max_tokens=c["model"].get("max_output_tokens", 600))
+                                 max_tokens=c["model"].get("max_output_tokens", 600), urgent=st.event["kind"] in FIRST)
             found = parse_json(r.text).get("unsupported")
             if not isinstance(found, list):
                 raise ValueError("no list")
@@ -291,7 +300,19 @@ class Executor:
         self._trace(event_id=st.event["id"], trigger=st.event["kind"], prospect_id=st.prospect, agent=c["id"], step="check", model=r.model,
                     tokens_in=r.tokens_in, tokens_out=r.tokens_out, cost_usd=r.cost_usd,
                     outcome="supported" if not found else "unsupported: " + "; ".join(found)[:500])
+        if not found and st.event["kind"] == "template_needed":
+            self.supported.add(mark)
         return not found, found
+
+    def _without_reader(self, prospect: str | None, text: str) -> str:
+        """The reader's own name and company are no statement about the product, and the second reader took them for one."""
+        p = self.s.row("SELECT company FROM prospects WHERE id=?", prospect) if prospect else None
+        if not p:
+            return text
+        names = [(x["name"] or "").split()[:1] for x in self.s.rows("SELECT name FROM people WHERE prospect_id=?", prospect)]
+        for word, slot in [(p["company"], "{company}"), *((n[0], "{name}") for n in names if n)]:
+            text = re.sub(rf"(?<!\w){re.escape(word)}(?!\w)", slot, text)
+        return text
 
     # events that code handles
     def on_first_contact(self, e: dict) -> str:

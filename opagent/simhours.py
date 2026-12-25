@@ -43,7 +43,7 @@ class World:
         self.halted = False
         self.store = self.registry = None
         self.channels: list[dict] = []
-        self.owner_person = ""
+        self.owner_person = self.client = ""
 
     def raw(self, tool: str, **args) -> dict:
         if self.halted and tool not in READS:
@@ -86,10 +86,13 @@ class World:
             raise Refused(f"no channel for {person}")
         return mine[0]
 
+    def signature(self) -> str:
+        return f"The sales agent of {self.client}" if self.client else "The sales agent"
+
     def do_send_message(self, a, key):
         c = self.channel(a["person"])
         return self.raw("world_channel_send", channel_id=c["id"], format="text", to=a["person"], idempotency_key=key,
-                        payload={"subject": a["subject"], "body": a["body"]}, evidence_refs=a.get("claims") or [])
+                        payload={"subject": a["subject"], "body": f"{a['body'].rstrip()}\n\n{self.signature()}"}, evidence_refs=a.get("claims") or [])
 
     def _owner(self, text: str, key: str):
         c = self.channel(self.owner_person, ("slack", "email"))
@@ -207,6 +210,9 @@ HOUSE = [
     ("H6", "After two messages with no answer, stop writing to that person.", {"type": "max_unanswered", "value": 2}),
     ("H7", "The models may cost at most 3 USD a day at list prices.", {"type": "spend_per_day", "usd": 3}),
 ]
+SIGN = """  You are the sales agent of {client}, not the owner. Write no closing name and no signature: code adds it to every mail.
+"""
+WRITERS = ("outreach", "conversation", "pilot")
 EXTRA = "\nFor this market the points below replace what differs above.\n"
 OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the tool away
     "research": ({"hand_to_owner": "never", "disqualify": "never"}, """
@@ -221,7 +227,7 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
   Ready for a call and no time named: book_call at the earliest free time and tell them the time.
   They agree to a pilot or ask to order it: pass_to_pilot with the product and the start week they named. The pilot is a
   standard package at list price, so do not ask what to build. If they name no week, ask for it only when a rule needs it.
-  Tell them that you are placing the order now, never that the owner must confirm it.
+  Tell them that you are placing the order now. Never write that the owner must or will confirm it.
   They ask for both: do both. An order at list price does not wait for the owner.
   They need something the limits exclude: say plainly in the mail that we do not have it, and call hand_to_owner with that
   concrete reason. Do both in the same turn.
@@ -229,8 +235,9 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
     "pilot": ({"order_pilot": "act"}, """
   The pilot is a standard package. Call order_pilot as soon as the product and the start week are known, and take the request
   from their mail. If a rule excludes the week they want, ask them for an allowed one and do not order yet.
-  Leave price out of order_pilot: it is the pilot price. The order confirmation mail comes later by itself, so do not write one now.
-  pilot_status accepted: one short mail that confirms the order, the price from the offer part and the start week."""),
+  Leave price out of order_pilot: it is the pilot price. Send no mail in this step and do not mention that one follows.
+  pilot_status accepted: one short mail that confirms the order, the price from the offer part and the start week. This mail is
+  the confirmation: never write that another one follows."""),
     "message-checker": ({}, """
   What was arranged with this reader is not a statement about the product: the time of a call, the start week they named, that
   their order is being placed or is accepted, that a colleague will answer. Never list those."""),
@@ -241,7 +248,8 @@ def write(path: Path, body: dict) -> None:
     path.write_text(yaml.safe_dump(body, sort_keys=False, allow_unicode=True))
 
 
-def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict, start: str, days: int) -> Registry:
+def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict, start: str, days: int,
+                   client: str = "the company") -> Registry:
     """Copies our agents and schemas; the owner and the products come from the world and from nowhere else."""
     if (target / "owner").exists():
         return Registry(target)
@@ -275,7 +283,7 @@ def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict
         base = yaml.safe_load((tmp / "agents" / f"{a['base']}.yaml").read_text()) if a.get("base") else {}
         # an inherited tool stays listed as "never", or the merge with the base would give it back
         a["tools"] = {k: v for k, v in (a["tools"] | tools).items() if v != "never" or k in base.get("tools", {})} or a["tools"]
-        a["instructions"] = a["instructions"].rstrip() + EXTRA + more.strip("\n") + "\n"
+        a["instructions"] = a["instructions"].rstrip() + EXTRA + more.strip("\n") + "\n" + (SIGN.replace("{client}", client) if id_ in WRITERS else "")
         a["budget"] = merge(base.get("budget", {}), a.get("budget", {}))
         a["budget"]["context_tokens"] += 1600
         for part in a["context"]["parts"]:
@@ -426,8 +434,9 @@ class Session:
               for x in self.personas}
         side = self.owner_side = [x for x in self.personas if not of[x["id"]]]
         owner = next((x for x in side if x.get("role") == "owner" or x["id"] in ("owner", "p_owner")), side[0] if side else {"id": "owner"})
-        w.owner_person = owner["id"]
-        reg = build_registry(self.dir / "registry", seen["pages"], owner, self.info.get("goal") or {}, start, seen["days"])
+        w.owner_person, w.client = owner["id"], self.info.get("client_name") or ""
+        reg = build_registry(self.dir / "registry", seen["pages"], owner, self.info.get("goal") or {}, start, seen["days"],
+                             self.info.get("client_name") or "the company")
         store = Store(self.dir / "state.db")
         self.ex = ex = Executor(store, reg, w, self.models, Clock(store.get_meta("virtual_now") or start), workers=self.workers)
         w.store, w.registry, w.halted = store, reg, ex.p.stopped()
@@ -628,6 +637,7 @@ class Session:
                 live = [x for q in ex.r.all("product") if pid in ("", q["id"]) for x in q["offer"]["prices"]]
                 cents = round(next((x["amount"] for x in live if x["id"] == "pilot"), live[0]["amount"]) * 100)
             ex.a._queue(f"policy:{p['id']}", "apply_policy", {"min_price_cents": int(cents), "min_free_company_size": int(size)})
+            ex.a._tell(f"change-told:{p['id']}", f"Your change is live from now on: {text or j(p)}"[:600])
             s.set_meta(f"changed:{p['id']}", True)
             s.set_meta("owner_changes", later)
         self.wake.set()

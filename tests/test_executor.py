@@ -1,6 +1,7 @@
 import json
 import subprocess
 import sys
+import time
 
 import pytest
 
@@ -266,3 +267,18 @@ def test_every_record_builds_a_prompt_that_names_only_its_tools(tmp_path):
     text = ex.system(ex.r.get("agent", "conversation"))
     assert "- send_message" in text and "set_price" not in text and "order_pilot" not in text
     assert isinstance(Script(), Script) and json.dumps(say())
+
+
+def test_a_slow_send_is_not_sent_again_by_the_flush(tmp_path):
+    ex = build(tmp_path, {"reply": [say(mail())]}, workers=2)
+    real, calls = ex.service.call, []
+
+    def slow(tool, args, key):
+        calls.append(key)
+        time.sleep(1.0 if tool == "send_message" else 0)  # the loop flushes every 0.3 s meanwhile
+        return real(tool, args, key)
+    ex.service.call = slow
+    talk(ex)
+    ex.drain()
+    assert calls.count("msg:ev-m1:hana") == 1
+    assert state(ex, "msg:ev-m1:hana") == "confirmed"

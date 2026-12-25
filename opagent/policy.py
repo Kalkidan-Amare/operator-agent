@@ -141,9 +141,11 @@ class Policy:
         return chosen or live
 
     def check_text(self, text: str, claims: list[str], prospect_id: str, agent: str) -> list[str]:
-        p = self.s.row("SELECT product, company FROM prospects WHERE id=?", prospect_id) or {"product": None, "company": ""}
+        p = self.s.row("SELECT product, company, data FROM prospects WHERE id=?", prospect_id) or {"product": None, "company": ""}
         inbound = "\n".join(m["body"] for m in self.s.rows(
             "SELECT body FROM messages WHERE prospect_id=? AND direction='in'", prospect_id))
+        size = json.loads(p.get("data") or "{}").get("size")
+        inbound += f"\n{size} people" if size else ""  # their own size is a fact about them, not an offer of ours
         words = [w for ws in self._values("forbidden_words", "words", agent, p["product"]) for w in ws]
         others = [o["company"] for o in self.s.rows("SELECT company FROM prospects WHERE id<>?", prospect_id)
                   if o["company"].lower() not in inbound.lower()]

@@ -8,7 +8,7 @@ import pytest
 from opagent.mcpclient import McpDown
 from opagent.relay import Log
 from opagent.simhours import App, parse_evidence, parse_products
-from tests.fakes import Script, mail, say
+from tests.fakes import Script, mail, say, build
 
 PAGES = json.loads((Path(__file__).parent / "pages" / "practice.json").read_text())
 START = "2026-12-22T09:00:00Z"
@@ -229,3 +229,45 @@ def test_a_restart_goes_on_from_the_folder(run, tmp_path):
     got = r.mail("p1-mail", "p1", "p1_cto", "Order it.")
     assert got["summary"].startswith("seen before")
     assert len(r.world.wrote("crm_submit_delivery_order")) == before == 1
+
+
+def test_the_signature_is_added_by_code_after_the_check(run):
+    r = run({"reply": [say(mail("We do not have on-prem deployment.", "p3_sec"))]})
+    seen = []
+    r.script.checker = lambda text: seen.append(text) or []
+    r.mail("p3-q", "p3", "p3_sec", "Do you support on-prem?")
+    sent, = [a for a in r.world.wrote("world_channel_send") if a["to"] == "p3_sec"]
+    assert sent["payload"]["body"] == "We do not have on-prem deployment.\n\nThe sales agent of Verified Delivery"
+    assert "The sales agent of" not in seen[-1]
+
+
+TEMPLATE = {"product": "product-a", "subject": "Verified releases for {company}", "claims": ["ev-ci-gate"], "expected_reply_percent": 10, "why": "w",
+            "body": "Hi {name},\n\n{line}\n\nWe turn a spec into a verified, tested release. The pilot is 4,000 USD. Worth a short chat?"}
+
+
+def test_a_template_that_passed_is_not_refused_for_the_name_of_the_reader(run):
+    """The second reader took "Verified releases for Kestrel DevTools" for a claim about a delivery."""
+    r = run({"template_needed": [say(("propose_template", TEMPLATE))]})
+    r.script.checker = lambda text: [w for w in ("Kestrel DevTools", "Sana") if w in text.split("MESSAGE")[1]]
+    ex = r.s.ex
+    with r.s.lock:
+        ex.s.run("UPDATE prospects SET stage='qualified', product='product-a', data=json_set(data, '$.contact', 'p2_ops') WHERE id='p2'")
+        ex.m.write("prospect", "p2", "line", "Kestrel DevTools is a 20-person team.", "crm", "research")
+        ex.add_event("first:p2:product-a", "first_contact", "p2", {"person": "p2_ops"})
+    end = time.time() + 8
+    while time.time() < end and not (sent := [a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]):
+        r.s.wake.set()
+        time.sleep(0.1)
+    assert sent[0]["payload"]["subject"] == "Verified releases for Kestrel DevTools"
+    assert "Kestrel DevTools is a 20-person team." in sent[0]["payload"]["body"]
+
+
+def test_a_worker_stays_free_for_a_reply(tmp_path):
+    ex = build(tmp_path, workers=3)
+    for i in range(3):
+        ex.s.insert("prospects", id=f"x{i}", company=f"X{i}", stage="new", data="{}")
+        ex.s.insert("events", id=f"n{i}", fingerprint=f"n{i}", kind="new_prospect", prospect_id=f"x{i}", payload="{}", at="2026-12-22T09:00:00Z")
+    ex.s.insert("prospects", id="x9", company="X9", stage="new", data="{}")
+    assert [ex._claim()["id"], ex._claim()["id"], ex._claim()] == ["n0", "n1", None]
+    ex.s.insert("events", id="r", fingerprint="r", kind="reply", prospect_id="x9", payload="{}", at="2026-12-22T09:00:01Z")
+    assert ex._claim()["id"] == "r"

@@ -102,3 +102,17 @@ def test_outside_text_cannot_close_its_marks(world):
 
 def test_parse_json_skips_text_around_the_object():
     assert parse_json('Sure {x} ```json\n{"a": {"b": 1}}\n```') == {"a": {"b": 1}}
+
+
+def test_background_calls_never_take_a_slot_ahead_of_a_reply(monkeypatch):
+    from opagent import models as mod
+    now = [1000.0]
+    monkeypatch.setattr(mod.time, "time", lambda: now[0])
+    m = mod.Models(sleep=lambda s: now.__setitem__(0, now[0] + s))
+    gap = 60 / mod.SPECS["nemotron-super"]["rpm"]
+    m._pace("nemotron-super", urgent=True)
+    m._pace("nemotron-super", urgent=True)  # waits for the next slot
+    assert now[0] == 1000 + gap
+    m._last["nemotron-super"] = now[0] + gap  # a reply has booked the next slot
+    m._pace("nemotron-super", urgent=False)
+    assert now[0] >= 1000 + 3 * gap
