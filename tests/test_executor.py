@@ -79,6 +79,15 @@ def test_opt_out_in_other_words_and_in_the_subject(body, subject, who):
     assert opt_out(body, subject) == who
 
 
+@pytest.mark.parametrize("body, who", [
+    ("stop", "person"), ("STOP", "person"), ("Please stop.", "person"), ("No thanks, stop!", "person"), ("Stop it, please.", "person"),
+    ("stop\n\nRuth Kebede\nOperations", "person"), ("Stop\n> A pilot is 900 USD.", "person"), ("Stop by our office on Monday.", None),
+    ("Stop. Before we go on, what does it cost?", None), ("When does it stop?", None), ("States of an order:\n- start\n- stop", None),
+    ("Yes, go on.\n> stop", None)])
+def test_one_word_stop_is_an_opt_out(body, who):
+    assert opt_out(body) == who
+
+
 def test_opt_out_is_recorded_and_a_colleague_who_writes_first_is_noted(tmp_path):
     ex = build(tmp_path, {"reply": [say(mail())]})
     ex.s.insert("people", id="colleague", prospect_id="p1", name="Colleague", role="CTO")
