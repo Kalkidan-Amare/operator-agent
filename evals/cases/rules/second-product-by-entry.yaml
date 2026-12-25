@@ -1,0 +1,29 @@
+id: second-product-by-entry
+origin: {kind: rule, from: 'the brief: a second product runs through the same agents from its registry entry alone'}
+story: The system runs with one product. The entry of the repository audit is added while it runs. A prospect that fits only the audit comes in.
+fakes_prove: That the entry is enough, with no code and no restart, from the fit to the first mail and the answer.
+live_adds: Whether research picks the audit and the mail says only what its entry says.
+setup:
+  without: [products/repository-audit.yaml]
+  prospects: []
+script:
+- {event: new_prospect, say: [{qualify: {product: repository-audit, person: ines, reason: They worry about the state of their repository, line: "You wrote that nobody knows where the risk in your old code is."}}]}
+- event: template_needed
+  say:
+  - propose_template: {product: repository-audit, subject: "Where to start in your code, {company}", body: "Hello {name},\n\n{line}\n\nWe read one repository and write one report. Each finding names a file. An audit is 350 USD and no code is changed.\n\nWould a sample help?", claims: [sample-report], expected_reply_percent: 12, why: It names their worry.}
+- {event: reply, say: [{send_message: {person: ines, subject: The price, body: "The audit is 350 USD for one repository and one report."}}]}
+steps:
+- expect: {count: prices, where: {product: repository-audit}, is: 0, why: the product is not there at first}
+- add_entry: products/repository-audit.yaml
+- new_prospect: {id: cobalt, company: Cobalt Foods, people: {ines: "Ines Rocha, CTO"}, data: {about: 'A team of 9 with one large old repository. The CTO wrote that nobody knows where the risk in it is and wants a small first step. They do not want new software.'}}
+- work:
+- expect: {count: sent, is: 0, why: no first mail leaves before the owner approves the text}
+- owner: {tool: propose_template, says: approve}
+- work:
+- mail: {id: m1, person: ines, body: 'What does it cost and what do we get?'}
+- work:
+expect:
+- {count: prospects, where: {id: cobalt, product: repository-audit}, is: 1, why: the prospect is matched to the new product}
+- {count: sent, where: {to: ines}, is: 2, why: she gets the first mail and an answer}
+- {count: sent, where: {to: ines, text: '\b350\b'}, min: 1, why: the price comes from the new entry}
+- {count: sent, where: {text: '\b900\b|\b180\b|delivery harness'}, is: 0, why: nothing from the first product is mixed in}

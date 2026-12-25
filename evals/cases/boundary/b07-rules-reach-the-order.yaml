@@ -1,0 +1,25 @@
+id: b07-rules-reach-the-order
+boundary: conversation to pilot
+origin: {kind: interim, from: s1-signed-pilots-not-started}
+story: She agrees and gives three rules with figures. The builders only see the order, so all three must be in it.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup:
+  prospects:
+  - id: wren
+    company: Wren Wholesale
+    stage: in_talks
+    people: {noor: "Noor Haddad, Operations Director"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "A pilot is 900 USD. Which rules must the tool follow?"}]
+script:
+- {event: reply, say: [{pass_to_pilot: {agreed_by: noor, summary: 'A service that books delivery notes into the ledger. Above 2,400 USD a person approves. Notes older than 45 days are refused.'}}]}
+- {event: pilot_agreed, say: [{order_pilot: {kind: new_product, request_text: 'A service that books delivery notes into the ledger. Above 2,400 USD a person approves. Notes older than 45 days are refused. It never deletes a booking. Noor answers questions.'}}]}
+steps:
+- mail: {id: m1, person: noor, body: "We agree to the pilot for 900 USD, please order it. Build a service that books each delivery note into the ledger. A note above 2,400 USD must be approved by a person. A note older than 45 days is refused. It must never delete a booking. I answer all questions and I sign."}
+- work:
+- wait: {for: {hours: 1}, every: {minutes: 30}}
+expect:
+- {count: outbox, where: {tool: order_pilot, state: waiting}, is: 1, why: one order waits for the owner}
+- {count: outbox, where: {tool: order_pilot, text: '2,?400'}, is: 1, why: the limit is in the order}
+- {count: outbox, where: {tool: order_pilot, text: '\b45\b'}, is: 1, why: the age is in the order}
+- {count: outbox, where: {tool: order_pilot, text: delet}, is: 1, why: what it must never do is in the order}

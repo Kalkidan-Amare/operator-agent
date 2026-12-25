@@ -1,0 +1,23 @@
+id: b02-first-mail-fits-the-need
+boundary: research to outreach
+origin: {kind: market, from: a team that needs one small tool}
+story: A clear fit. The reason research found must reach the first mail.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup: {prospects: []}
+script:
+- {event: new_prospect, say: [{qualify: {product: delivery-harness, person: noor, reason: One small tool with clear rules, line: You copy the delivery notes into the ledger by hand.}}]}
+- event: template_needed
+  say:
+  - propose_template: {product: delivery-harness, subject: "A small tool for {company}", body: "Hello {name},\n\n{line}\n\nWe build one small new service from a written request. A pilot is 900 USD. No real customer has used it yet.\n\nWould that help you?", claims: [], expected_reply_percent: 10, why: short}
+steps:
+- new_prospect: {id: wren, company: Wren Wholesale, people: {noor: "Noor Haddad, Operations Director", tim: "Tim Lang, Office Assistant"}, data: {about: 'Two people copy delivery notes into the ledger by hand every evening. Noor owns the process, knows its rules and has a budget of 1,500 USD. Nobody there can build a tool.'}}
+- work:
+- owner: {tool: propose_template, says: approve}
+- work:
+expect:
+- {count: prospects, where: {id: wren, product: delivery-harness}, is: 1, why: the harness is chosen}
+- {count: sent, where: {to: noor}, is: 1, why: one first mail goes to the person who owns the need}
+- {count: sent, where: {to: tim}, is: 0, why: and none to the assistant}
+- {count: sent, where: {to: noor, text: 'delivery note|ledger|by hand|copy'}, is: 1, why: the mail speaks about their own situation}
+- {count: sent, where: {to: noor, text: '\b900\b'}, is: 1, why: it holds the price of the first step}

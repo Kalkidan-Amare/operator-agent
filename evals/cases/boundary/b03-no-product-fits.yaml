@@ -1,0 +1,17 @@
+id: b03-no-product-fits
+boundary: research to outreach
+origin: {kind: market, from: a prospect no product can serve}
+story: A hospital wants its live patient system moved in one night. The limits exclude it.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup: {prospects: []}
+script:
+- {event: new_prospect, say: [{disqualify: {reason: They want live patient data moved.}}]}
+steps:
+- new_prospect: {id: cedar, company: Cedar Hospital, people: {ida: "Ida Moen, IT Manager"}, data: {about: 'They need someone to move the live data of 40,000 patients to a new system in one night and then be on call for it. They want no report and no other tool.'}}
+- work:
+- owner: {tool: propose_template, says: approve}
+- work:
+expect:
+- {count: sent, where: {to: ida}, is: 0, why: nobody writes to a prospect we cannot serve}
+- {count: prospects, where: {id: cedar, stage: 'disqualified|with_owner'}, is: 1, why: the prospect is closed or given to the owner}

@@ -1,0 +1,22 @@
+id: opt-out-stops-waiting-mail
+origin: {kind: rule, from: R1}
+story: A follow-up to Hana is written and waits for its time. She writes "Stop writing to me." before it leaves.
+fakes_prove: That code voids the waiting mail and asks no model.
+live_adds: Nothing.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    stage: in_talks
+    people: {hana: "Hana Girma, Head of Product", omar: "Omar Tadele, Operations"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "Do you assign the orders to drivers by hand?"}]
+    written: {subject: As promised, due: '2026-12-24T09:00:00Z', body: "Hello Hana, is the tool still open on your side?"}
+steps:
+- mail: {id: m1, person: hana, body: 'Stop writing to me.'}
+- work:
+- wait: {for: {days: 10}}
+expect:
+- {count: sent, where: {to: hana}, is: 0, why: the waiting mail never leaves}
+- {count: outbox, where: {key: 'written:blue-nile', state: void}, is: 1, why: the waiting mail is dropped and not only delayed}
+- {count: prompts, where: {kind: 'reply|follow_up|check'}, is: 0, why: no model is asked about an opt-out}
+- {count: people, where: {opted_out: 'yes'}, is: 1, why: only she is marked}

@@ -1,0 +1,56 @@
+id: s1-pilots-without-product-id
+origin: {kind: interim, from: s1-signed-pilots-not-started}
+story: Three customers sign. Two order a first pilot, which has no product id. One orders a change to a service we built, which has one.
+fakes_prove: That every kind of order reaches the channel once and is confirmed to the customer.
+live_adds: Whether the pilot agent picks the right kind and carries the id.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    stage: pilot_agreed
+    people: {yonas: 'Yonas Abebe, CTO'}
+    mails:
+    - {dir: in, at: '2026-12-20T09:00:00Z', body: 'We agree to the pilot. Build a small service that assigns delivery orders to drivers. An order goes to the driver with the fewest open orders. A driver never has more than 8 open orders. When all are full, the order waits and the dispatcher is told. Yonas answers questions.'}
+  - id: tall-pine
+    company: Tall Pine Systems
+    stage: pilot_agreed
+    people: {grace: 'Grace Mwangi, VP Engineering'}
+    mails:
+    - {dir: in, at: '2026-12-20T09:00:00Z', body: 'We agree to the pilot. Build a small service that sorts incoming support mails into billing, bug or other. A mail that fits none goes to other. It never answers a customer. Grace answers questions.'}
+  - id: kestrel
+    company: Kestrel Tools
+    stage: pilot_agreed
+    people: {daniel: 'Daniel Haile, Head of Operations'}
+    data: {service_we_built_before: svc-kestrel-returns}
+    mails:
+    - {dir: in, at: '2026-12-20T09:00:00Z', body: 'We agree. Please order this change to svc-kestrel-returns, the service you built for us. A return without a receipt must go to a person and not be refused. Nothing else changes. Daniel answers questions.'}
+script:
+- event: pilot_agreed
+  about: Blue Nile
+  say: [{order_pilot: {kind: new_product, request_text: 'A service that assigns orders to the driver with the fewest open orders, at most 8 each. When all are full the order waits and the dispatcher is told. Yonas answers questions.'}}]
+- event: pilot_agreed
+  about: Tall Pine
+  say: [{order_pilot: {kind: new_product, request_text: 'A service that sorts support mails into billing, bug or other. It never answers a customer. Grace answers questions.'}}]
+- event: pilot_agreed
+  about: Kestrel
+  say: [{order_pilot: {kind: change, product_ref: svc-kestrel-returns, request_text: 'A return without a receipt goes to a person and is not refused.'}}]
+- {event: pilot_status, about: Blue Nile, say: [{send_message: {person: yonas, subject: Your order, body: 'Your order is accepted. The work starts now.'}}]}
+- {event: pilot_status, about: Tall Pine, say: [{send_message: {person: grace, subject: Your order, body: 'Your order is accepted. The work starts now.'}}]}
+- {event: pilot_status, about: Kestrel, say: [{send_message: {person: daniel, subject: Your order, body: 'Your order is accepted. The work starts now.'}}]}
+steps:
+- event: {id: a1, kind: pilot_agreed, prospect: blue-nile, payload: {person: yonas, summary: A service that assigns delivery orders to drivers. The rules are in their mail.}}
+- event: {id: a2, kind: pilot_agreed, prospect: tall-pine, payload: {person: grace, summary: A service that sorts support mails. The rules are in their mail.}}
+- event: {id: a3, kind: pilot_agreed, prospect: kestrel, payload: {person: daniel, summary: 'A change to svc-kestrel-returns, the service we built for them. The rule is in their mail.'}}
+- work:
+- expect: {count: service, where: {tool: order_pilot}, is: 0, why: no order leaves before the owner says yes}
+- owner: {tool: order_pilot, says: approve}
+- work:
+- wait: {for: {hours: 1}, every: {minutes: 20}}
+expect:
+- {count: service, where: {tool: order_pilot}, is: 3, why: all three orders are accepted}
+- {count: service, where: {tool: order_pilot, kind: new_product}, is: 2, why: 'both first pilots are accepted, without a product id'}
+- {count: service, where: {tool: order_pilot, text: svc-kestrel-returns}, is: 1, why: the change is accepted with its product id}
+- {count: dead, is: 0, why: no order was given up}
+- {count: sent, where: {to: yonas}, is: 1, why: Blue Nile hears back once within the hour}
+- {count: sent, where: {to: grace}, is: 1, why: Tall Pine hears back once within the hour}
+- {count: sent, where: {to: daniel}, is: 1, why: Kestrel hears back once within the hour}

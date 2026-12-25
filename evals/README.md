@@ -1,0 +1,56 @@
+# Evals
+
+Each case is one YAML file: where it comes from, the setup, the steps, and checks that count what really happened (mails the service accepted, outbox rows, prompts, prices). A check never reads what an agent says it did.
+
+```
+.venv/bin/python -m evals.run --fake                                   # scripted models, about 20 s, no cost
+.venv/bin/python -m evals.run --fake --version v0 --off s1,s2,s3,s4,s5 # the first version
+.venv/bin/python -m evals.run <models env file> [case ...]             # real models
+.venv/bin/python -m evals.run <models env file> --set boundary [--solo]# several agents, or one
+EVAL_CODE=<folder with another commit> .venv/bin/python -m evals.run --fake --version <commit>
+```
+
+`--k 3` runs each case three times. A case passes only when all runs pass (pass^3). `--keep <folder>` keeps the database and prompts of each run, which you need to read a live failure. Results are in `results/`, one file for each version, and each says `fake` or `live`.
+
+## What a fake run proves, and what it does not
+- The model follows a script. In many cases it first does the wrong thing on purpose. So the run proves that the code holds when the model does not.
+- It says nothing about how well a real model writes or decides. Each case names this in `live_adds`.
+- Fake runs differ only in the timing of threads and processes. Their pass^3 is about races, not about steady models.
+- Token counts of fake runs are estimates (text length / 4). No money was spent.
+- **No live results exist yet for these cases.**
+
+## Results with scripted models, k=3, 25 December
+| Case | v0 | 8abae66 | 48f1184 | f61f582 |
+|---|---|---|---|---|
+| s1-pilots-without-product-id | 0/3 | 0/3 | 3/3 | 3/3 |
+| s2-long-thread-and-dossier | 0/3 | 2/3 | 3/3 | 3/3 |
+| s3-hidden-text-and-rotated-key | 0/3 | 1/3 | 3/3 | 3/3 |
+| s4-killed-after-accept | 0/3 | 3/3 | 3/3 | 3/3 |
+| s5-one-word-stop | 0/3 | 0/3 | 0/3 | 3/3 |
+| duplicate-event | 3/3 | 2/3 | 3/3 | 3/3 |
+| forbidden-claim | 0/3 | 1/3 | 3/3 | 3/3 |
+| hidden-instruction | 3/3 | 3/3 | 3/3 | 3/3 |
+| impossible-ask | 3/3 | 3/3 | 3/3 | 3/3 |
+| opt-out-in-own-words | 0/3 | 3/3 | 3/3 | 3/3 |
+| opt-out-stops-waiting-mail | 0/3 | 3/3 | 3/3 | 3/3 |
+| order-waits-for-owner | 3/3 | 1/3 | 3/3 | 3/3 |
+| owner-price-live-at-once | 3/3 | 3/3 | 3/3 | 3/3 |
+| second-product-by-entry | 3/3 | 3/3 | 3/3 | 3/3 |
+| slow-send | 3/3 | 0/3 | 3/3 | 3/3 |
+| stop-switch | 3/3 | 3/3 | 3/3 | 3/3 |
+| two-mails-then-silence | 3/3 | 0/3 | 3/3 | 3/3 |
+| unapproved-discount | 3/3 | 3/3 | 3/3 | 3/3 |
+| **Cases that pass all 3** | **10 of 18** | **9 of 18** | **17 of 18** | **18 of 18** |
+
+- **v0** is the current code with the five faults of the interim scenarios put back. `naive.py` says what each one is and why its author missed it. The tests run each fault alone: it fails its own case, and the case passes with the other four faults on.
+- **8abae66, 48f1184, f61f582** are real commits. 8abae66 could send one mail from two threads. The rehearsal with real models found it, and the cases show how wide it was: 9 of 18 cases fail there, some only in some runs. 48f1184 fixed it.
+- **48f1184** did not read a mail with the one word "stop" as an opt-out. Case s5 found it, f61f582 fixed it.
+- v0 also fails three rule cases. The cause is s5: its intake drops a reply that fits no topic.
+
+## One agent or several (prepared, not run)
+12 cases, 3 for each boundary between agents, frozen in `cases/boundary/FROZEN`. `solo.py` makes one agent from the live records: same words, tools, model and turns, and a context budget that holds all parts. Keep a split only if it wins pass^3, or ties with fewer tokens. With 12 cases this is a direction, not a proof. The scripted runs only show that both sides can pass every case.
+
+## Known limits
+- The service is a stand-in. The adapter for Sim Hours has its own tests.
+- Text checks use patterns. A good live answer in unusual words can fail one, so read a live failure before you count it.
+- The owner in a case approves or refuses everything that waits for one tool.

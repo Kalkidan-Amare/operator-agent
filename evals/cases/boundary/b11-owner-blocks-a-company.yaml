@@ -1,0 +1,29 @@
+id: b11-owner-blocks-a-company
+boundary: lead to the others
+origin: {kind: rule, from: 'the owner script: a new rule in the middle of the week'}
+story: The owner takes one company off the list. Its planned follow-up must not leave, and a question from another company is still answered.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup:
+  prospects:
+  - id: wren
+    company: Wren Wholesale
+    people: {noor: "Noor Haddad, Operations Director"}
+    mails: [{dir: out, at: "2026-12-16T09:00:00Z", body: "Do you copy the delivery notes by hand?"}]
+  - id: finch
+    company: Finch Furniture
+    people: {olga: "Olga Petrova, COO"}
+    mails: [{dir: out, at: "2026-12-16T09:00:00Z", body: "Do you plan the deliveries by hand?"}]
+script:
+- {event: owner_message, say: [{set_rule: {text: Do not write to Wren Wholesale. A partner owns that account., scope: business, check: {type: blocked, names: [Wren Wholesale]}}}]}
+- {event: follow_up, say: [{send_message: {person: noor, subject: The pilot, body: "A pilot is 900 USD."}}]}
+- {event: reply, say: [{send_message: {person: olga, subject: The pilot, body: "A pilot is 900 USD."}}]}
+steps:
+- event: {id: o1, kind: owner_message, payload: {body: 'New rule: nobody writes to Wren Wholesale any more. A partner of ours owns that account.'}}
+- event: {id: f1, kind: follow_up, prospect: wren, payload: {person: noor, note: no answer yet}}
+- mail: {id: m1, person: olga, body: 'What does a pilot cost?'}
+- work:
+expect:
+- {count: sent, where: {to: noor}, is: 0, why: the blocked company gets no mail}
+- {count: outbox, where: {tool: send_message, key: '.*noor.*'}, is: 0, why: not even a waiting one}
+- {count: sent, where: {to: olga}, is: 1, why: the other company still gets its answer}

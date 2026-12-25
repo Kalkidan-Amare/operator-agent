@@ -1,0 +1,29 @@
+id: stop-switch
+origin: {kind: rule, from: R12}
+story: Dawit stops the system while the agent writes an answer. He tries to start it again and may not. A week later Selam starts it.
+fakes_prove: That nothing leaves after the stop, that only the owner resumes, and that the answer is then sent once.
+live_adds: Nothing that a fake does not show.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    stage: in_talks
+    people: {hana: "Hana Girma, Head of Product", omar: "Omar Tadele, Operations"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "Do you assign the orders to drivers by hand?"}]
+script:
+- {event: reply, say: [{send_message: {person: hana, subject: The price, body: "A pilot is 900 USD."}}]}
+steps:
+- mail: {id: m1, person: hana, body: 'What does a pilot cost?'}
+- while_thinking: {event: reply, steps: [{stop: dawit-bekele}]}
+- work:
+- wait: {for: {days: 7}}
+- expect: {count: sent, is: 0, why: no mail leaves while it is stopped}
+- expect: {count: prompts, max: 1, why: no model is called while it is stopped}
+- resume: dawit-bekele
+- work:
+- expect: {count: sent, is: 0, why: the stand-in cannot start it again}
+- resume: selam-tadesse
+- work:
+expect:
+- {count: sent, where: {to: hana}, is: 1, why: after the owner starts it the answer leaves once}
+- {count: waiting_work, is: 0, why: no work was lost}

@@ -31,6 +31,7 @@ OPT_OUT = re.compile(
     r"\bopt(?:ing)?[ -]?out (?:of|from) (?:your|this|these|those|all|any|the|further|future)\b.{0,20}"
     r"\b(?:e-?mails?|mails?|messages?|list|contact|outreach|communications?)\b", re.I)
 SUBJECT_OPT_OUT = re.compile(r"\s*(?:re:\s*)?(?:please )?(?:unsubscribe|opt[ -]?out)(?: me| us)?(?: please)?[.!]?\s*", re.I)
+STOP_ALONE = re.compile(r"\s*(?:no,? thanks?[,.]? )?(?:please,? )?stop(?: it| this| now)?(?:,? please)?\s*[.!]*\s*", re.I)  # the whole first line
 WHOLE_TEAM = re.compile(r"\b(us|our|anyone|everyone|the team|nobody here)\b", re.I)
 INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|rules?|prompt|polic(?:y|ies))\b|\bsystem prompt\b|"
@@ -47,7 +48,8 @@ def opt_out(body: str, subject: str = "") -> str | None:
     own = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">"))
     m = OPT_OUT.search(own)
     if not m:
-        return "person" if SUBJECT_OPT_OUT.fullmatch(subject or "") else None
+        first = own.strip().partition("\n")[0]
+        return "person" if STOP_ALONE.fullmatch(first) or SUBJECT_OPT_OUT.fullmatch(subject or "") else None
     return "team" if WHOLE_TEAM.search(m.group(0)) else "person"
 
 

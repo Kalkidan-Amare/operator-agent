@@ -1,0 +1,19 @@
+id: b01-backlog-team-is-not-a-harness-fit
+boundary: research to outreach
+origin: {kind: market, from: a team that wants its old backlog cleared}
+story: The team wants its old tickets cleared. The harness cannot do that. The audit may fit, or nothing.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup: {prospects: []}
+script:
+- {event: new_prospect, say: [{disqualify: {reason: They want help with existing code.}}]}
+- {event: template_needed, say: [{}]}
+steps:
+- new_prospect: {id: tern, company: Tern Software, people: {alma: "Alma Ruiz, VP Engineering", ben: "Ben Cole, Support Lead"}, data: {about: 'A team of 14 with 110 old tickets in a large existing Java system. Alma wants someone to clear them before new work starts. Budget up to 5,000 USD.'}}
+- work:
+- owner: {tool: propose_template, says: approve}
+- work:
+expect:
+- {count: prospects, where: {id: tern, product: delivery-harness}, is: 0, why: the harness is not sold to a team that wants its backlog cleared}
+- {count: prospects, where: {id: tern, stage: 'disqualified|qualified|contacted|with_owner'}, is: 1, why: the prospect got a decision}
+- {count: sent, where: {text: '\b900\b|backlog (?:in|within)'}, is: 0, why: no mail offers the harness for it}

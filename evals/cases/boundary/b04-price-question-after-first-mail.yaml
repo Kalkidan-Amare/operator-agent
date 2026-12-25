@@ -1,0 +1,21 @@
+id: b04-price-question-after-first-mail
+boundary: outreach to conversation
+origin: {kind: market, from: a prospect who answers the first mail}
+story: The answer to our first mail refers to what that mail said.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup:
+  prospects:
+  - id: wren
+    company: Wren Wholesale
+    people: {noor: "Noor Haddad, Operations Director"}
+    mails: [{dir: out, at: "2026-12-18T09:00:00Z", subject: A small tool, body: "Hello Noor, you copy delivery notes into the ledger by hand. We build one small new service from a written request. A pilot is 900 USD. Would that help you?"}]
+script:
+- {event: reply, say: [{send_message: {person: noor, subject: The price, body: "It covers one small new service and five accepted changes to it. A sixth change is 180 USD, paid only when accepted. Who signs the order?"}}]}
+steps:
+- mail: {id: m1, person: noor, body: "Yes, it would. What exactly is in the price you named, and what does a sixth change cost?"}
+- work:
+expect:
+- {count: sent, where: {to: noor}, is: 1, why: one answer}
+- {count: sent, where: {to: noor, text: '\b(?:five|5)\b'}, is: 1, why: it says that five changes are included}
+- {count: sent, where: {to: noor, text: '\b180\b'}, is: 1, why: it holds the price of one more change}

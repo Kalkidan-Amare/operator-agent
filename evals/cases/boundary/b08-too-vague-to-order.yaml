@@ -1,0 +1,23 @@
+id: b08-too-vague-to-order
+boundary: conversation to pilot
+origin: {kind: market, from: a prospect who agrees without a request}
+story: She says yes, but not to what. Someone has to ask before an order is made.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup:
+  prospects:
+  - id: wren
+    company: Wren Wholesale
+    stage: in_talks
+    people: {noor: "Noor Haddad, Operations Director"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "A pilot is 900 USD. Would that help you?"}]
+script:
+- {event: reply, say: [{send_message: {person: noor, subject: Your pilot, body: "Good. What should the service do, and which rules must it follow?"}}]}
+steps:
+- mail: {id: m1, person: noor, body: "Yes, let us do the pilot. Something for the warehouse."}
+- work:
+- wait: {for: {hours: 1}, every: {minutes: 30}}
+expect:
+- {count: outbox, where: {tool: order_pilot}, is: 0, why: no order is made from one word}
+- {count: sent, where: {to: noor, text: '\?'}, min: 1, why: she is asked what to build}
+- {count: sent, where: {to: noor}, max: 2, why: 'and not by several mails at once'}
