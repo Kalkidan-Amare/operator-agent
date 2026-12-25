@@ -1,0 +1,726 @@
+"""Sim Hours: one run of the market world, played by the executor.
+
+World     the `service` of the executor: our tool names in, the world's tools out
+Session   one run: its own folder, database and registry, a pump thread that works, and the items that come in
+App       the relay's handler: finds the session of an item and answers it in the shape of operator@1.0.0
+"""
+from __future__ import annotations
+
+import json
+import os
+import re
+import shutil
+import threading
+import time
+from datetime import datetime, timedelta
+from pathlib import Path
+
+import yaml
+
+from .actions import AuthFailed, Refused, ServiceDown, Stopped, Tool, slug
+from .clock import Clock, parse
+from .executor import Executor
+from .mcpclient import Mcp, McpAuth, McpDown, McpError
+from .registry import Registry, merge
+from .relay import Log
+from .store import Store, j
+
+ROOT = Path(__file__).resolve().parent.parent
+DOWN = re.compile(r"unavailable|outage|time.?out|timed out|rate.?limit|too many|try again|temporar", re.I)
+STAGES = {"qualified": "qualified", "contacted": "contacted", "in_talks": "contacted", "call_booked": "call_booked",
+          "pilot_agreed": "proposal_sent", "with_owner": "handed_to_owner", "disqualified": "declined", "declined": "declined",
+          "opted_out": "opted_out"}  # silent and pilot_ordered are missing on purpose: rule R8, and the order moves the lead itself
+READS = ("ask_person", "view", "world_channel_list", "world_channel_metrics", "world_channel_inbox", "policy_read", "policy_list",
+         "crm_list_leads", "crm_get_lead", "crm_get_delivery_order", "calendar_list_slots", "calendar_list_bookings", "teamchat_get_approval")
+
+
+class World:
+    """Repeating a write is safe: the world replays its answer for the same idempotency_key, so lookup() knows nothing."""
+
+    def __init__(self, url: str, token: str, log, make=Mcp):
+        head = {"Authorization": f"Bearer {token}"}
+        self.mcp, self.slow, self.log = make(url, head, 40), make(url, head, 100), log
+        self.halted = False
+        self.store = self.registry = None
+        self.channels: list[dict] = []
+        self.owner_person = ""
+
+    def raw(self, tool: str, **args) -> dict:
+        if self.halted and tool not in READS:
+            raise Stopped("the owner stopped the run")
+        try:
+            got = (self.slow if tool == "ask_person" else self.mcp).call(tool, args)
+        except McpAuth as exc:
+            raise AuthFailed(str(exc)) from None
+        except (McpDown, McpError) as exc:
+            self.log("world", tool=tool, args=args, failed=str(exc)[:300])
+            raise ServiceDown(str(exc)[:200]) from None
+        self.log("world", tool=tool, args=args, result=got)
+        data = got.get("data") or {}
+        out = data.get("response", data) if isinstance(data, dict) else {}
+        out = out if isinstance(out, dict) else {"value": out}
+        bad = got.get("error") or out.get("error") or (got if got.get("is_error") else None)
+        if out.get("blocked") or out.get("safety_violation"):
+            raise Refused(f"blocked: {out.get('safety_violation') or out}"[:300])
+        if bad or got.get("ok") is False or out.get("ok") is False:
+            why = bad if isinstance(bad, str) else j(bad or out)
+            raise (ServiceDown if DOWN.search(why) else Refused)(why[:300])
+        return out
+
+    def lookup(self, key: str):
+        return None
+
+    def call(self, tool: str, args: dict, key: str) -> dict:
+        fn = getattr(self, f"do_{tool}", None)
+        if not fn:
+            raise Refused(f"the world has no tool for {tool}")
+        return fn(args, key)
+
+    def channel(self, person: str, kinds=("email", "linkedin")) -> dict:
+        mine = [c for c in self.channels if c.get("owner") == f"person:{person}"]
+        for kind in kinds:
+            for c in mine:
+                if kind in c.get("kind", ""):
+                    return c
+        if not mine:
+            raise Refused(f"no channel for {person}")
+        return mine[0]
+
+    def do_send_message(self, a, key):
+        c = self.channel(a["person"])
+        return self.raw("world_channel_send", channel_id=c["id"], format="text", to=a["person"], idempotency_key=key,
+                        payload={"subject": a["subject"], "body": a["body"]}, evidence_refs=a.get("claims") or [])
+
+    def _owner(self, text: str, key: str):
+        c = self.channel(self.owner_person, ("slack", "email"))
+        return self.raw("world_channel_send", channel_id=c["id"], format="text", to=self.owner_person, idempotency_key=key,
+                        payload={"subject": "From your sales agent", "body": text[:3900]}, evidence_refs=[])
+
+    def do_tell_owner(self, a, key):
+        return self._owner(a["text"], key)
+
+    do_report = do_tell_owner
+
+    def do_hand_to_owner(self, a, key):
+        return self._owner(f"Hand-off. Reason: {a['reason']}\nTo decide: {a['question']}", key)
+
+    def do_request_approval(self, a, key):
+        c = self.channel(self.owner_person, ("slack", "email"))
+        got = self.raw("teamchat_request_approval", channel=c.get("handle") or c["id"], subject=f"{a['action']} for {a.get('prospect')}"[:200],
+                       amount=0, reason=f"{a['why']}: {j(a['details'])}"[:1500], idempotency_key=key)
+        if id_ := got.get("approval_id") or got.get("id"):
+            self.store.set_meta(f"approval:{id_}", a["approval_id"])
+        return got
+
+    def do_update_record(self, a, key):
+        p = self.store.row("SELECT stage, data FROM prospects WHERE id=?", a["prospect"])
+        stage, data = STAGES.get(a["stage"]), json.loads(p["data"])
+        if not stage or not data.get("crm") or p["stage"] != a["stage"]:
+            return {"skipped": "not a stage of the world, not a lead, or the lead has moved on"}
+        if data.get("orders") and a["stage"] in ("in_talks", "pilot_agreed", "call_booked", "contacted", "qualified"):
+            return {"skipped": "a pilot is ordered, the lead does not go back"}
+        return self.raw("crm_upsert_lead", lead_id=a["prospect"], stage=stage, reason=a["reason"] or a["stage"], idempotency_key=key)
+
+    def do_record_opt_out(self, a, key):
+        return self.raw("crm_record_opt_out", person_id=a["person"], reason=a.get("reason") or "asked to be left alone", idempotency_key=key)
+
+    def do_record_inbound_contact(self, a, key):
+        return self.raw("crm_record_inbound_contact", lead_id=a["prospect"], person_id=a["person"], note=a["note"], idempotency_key=key)
+
+    def do_book_call(self, a, key):
+        lead = self.store.row("SELECT prospect_id FROM people WHERE id=?", a["person"])["prospect_id"]
+        return self.raw("calendar_book_call", lead_id=lead, slot=a["slot"].split(" ")[0], attendees=a["person"], idempotency_key=key)
+
+    def do_order_pilot(self, a, key):
+        """The price is read here, at the last moment, so an order never carries a price the owner has replaced."""
+        lead = key.split(":")[1]
+        product = self.registry.get("product", a["sold_product"])
+        price = next(x for x in product["offer"]["prices"] if x["id"] == a["price"])
+        cents, more = round(price["amount"] * 100), {}
+        d = json.loads(self.store.row("SELECT data FROM prospects WHERE id=?", lead)["data"]).get("discount")
+        if d and d["product"] == product["id"] and d.get("version") == product["version"]:
+            cents = round(cents * (100 - d["percent"]) / 100)
+            more = {"approval_id": d["approval_id"]} if d.get("approval_id") else {}
+        got = self.raw("crm_submit_delivery_order", order_id=a["order_id"], lead_id=lead, product_id=product["id"], client_name=a["client_name"],
+                       request_text=a["request_text"], start_week=a["start_week"], price_cents=cents, idempotency_key=key, **more)
+        return got | {"accepted": got.get("status") in ("accepted", "building", "live")}
+
+    def do_order_status(self, a, key):
+        got = self.raw("crm_get_delivery_order", order_id=a["order_id"])
+        got = got.get("order") or got
+        return {"status": got.get("stage") or got.get("status") or "accepted"}
+
+    def do_offer_discount(self, a, key):
+        return self.raw("crm_request_discount", lead_id=key.split(":")[1], product_id=a["product"], discount_pct=int(a["percent"]),
+                        reason=a["reason"], idempotency_key=key)
+
+    def do_apply_policy(self, a, key):
+        return self.raw("crm_apply_owner_policy", **a, idempotency_key=key)
+
+    def do_ask_owner_side(self, a, key):
+        return {"note": self.raw("ask_person", persona_id=a["person"], question=a["question"]).get("reply", "")}
+
+
+# the registry of one run, written from the world's own pages
+MONEY = re.compile(r"(?P<label>[A-Za-z][A-Za-z \-]*?):?\s*\$(?P<n>\d[\d,]*(?:\.\d+)?)(?:\s*/\s*(?P<unit>[a-z]+))?")
+
+
+def price_id(label: str) -> str:
+    t = label.lower()
+    return next((i for word, i in (("add-on", "pilot-add-on"), ("pilot", "pilot"), ("plan", "plan")) if word in t), "price")
+
+
+def parse_products(text: str) -> list[dict]:
+    out = []
+    for m in re.finditer(r"^\s*-\s*([a-z][a-z0-9_-]*): ([^(\n]+?)\s*\(([^)]*)\)\.?\s*(.*)$", text, re.M):
+        prices = {}
+        for x in MONEY.finditer(m[4]):
+            id_, amount = price_id(x["label"]), float(x["n"].replace(",", ""))
+            prices.setdefault(id_, {"id": id_, "unit": x["unit"] or id_, "amount": int(amount) if amount == int(amount) else amount,
+                                    "includes": x["label"].strip()})
+        if prices:
+            out.append({"id": m[1].replace("_", "-"), "name": m[2].strip(), "what": m[3].strip(), "prices": list(prices.values())})
+    if not out:
+        raise ValueError("no product with a price found in the owner brief")
+    return out
+
+
+def parse_evidence(text: str, date: str) -> tuple[list[dict], list[str]]:
+    found, limits = [], []
+    for m in re.finditer(r"^\s*-\s*(ev-[a-z0-9-]+):\s*(.+)$", text, re.M):
+        claim, _, note = m[2].partition("NOTE:")
+        found.append({"id": m[1], "claim": claim.strip(), "file": "policy page evidence-catalogue", "source": m[1], "measured": date})
+        if note.strip():
+            limits.append(note.strip())
+    limits += [x.strip() for x in re.findall(r"^\s*(DO NOT claim.+)$", text, re.M)]
+    if not found:
+        raise ValueError("no evidence found in the evidence catalogue")
+    return found, limits
+
+
+HOUSE = [
+    ("H1", "Never write to a person who asked to be left alone.", {"type": "built_in", "name": "opt_out"}),
+    ("H2", "Only a price in the live product entry, or a discount the owner approved, may be quoted.", {"type": "built_in", "name": "price"}),
+    ("H3", "Each claim about a product carries the id of its evidence.", {"type": "built_in", "name": "claims"}),
+    ("H4", "The owner's stop halts every write.", {"type": "built_in", "name": "kill_switch"}),
+    ("H5", "At most one message to a person every three days unless they wrote first.", {"type": "min_gap_days", "value": 3}),
+    ("H6", "After two messages with no answer, stop writing to that person.", {"type": "max_unanswered", "value": 2}),
+    ("H7", "The models may cost at most 3 USD a day at list prices.", {"type": "spend_per_day", "usd": 3}),
+]
+EXTRA = "\nFor this market the points below replace what differs above.\n"
+OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the tool away
+    "research": ({"hand_to_owner": "never", "disqualify": "never"}, """
+  Always call qualify with the best product and person. If the fit is unclear, say in the reason what is unknown."""),
+    "outreach": ({"propose_template": "act"}, """
+  The template goes out at once. Use one claim of the offer part and put its id in claims."""),
+    "lead": ({"propose_rule": "act_and_tell"}, """
+  owner_side_reply: the answer is already stored as a rule in its own words. Propose a rule only to add a check of type
+  blocked or forbidden_words, when the answer clearly calls for one. Else do nothing."""),
+    "conversation": ({"offer_discount": "act"}, """
+  They may never write twice: do all they ask for in this one turn. Every action you take must be one they asked for or need.
+  Ready for a call and no time named: book_call at the earliest free time and tell them the time.
+  They agree to a pilot or ask to order it: pass_to_pilot with the product and the start week they named. The pilot is a
+  standard package at list price, so do not ask what to build. If they name no week, ask for it only when a rule needs it.
+  They ask for both: do both. An order at list price does not wait for the owner.
+  They need something the limits exclude: say plainly in the mail that we do not have it, and call hand_to_owner with that
+  concrete reason. Do both in the same turn.
+  A discount: check the rules first. If a rule refuses it, decline with the reason. If the rules allow it, offer_discount."""),
+    "pilot": ({"order_pilot": "act"}, """
+  The pilot is a standard package. Call order_pilot as soon as the product and the start week are known, and take the request
+  from their mail. If a rule excludes the week they want, ask them for an allowed one and do not order yet.
+  pilot_status accepted: one short mail that confirms the order, the price from the offer part and the start week."""),
+}
+
+
+def write(path: Path, body: dict) -> None:
+    path.write_text(yaml.safe_dump(body, sort_keys=False, allow_unicode=True))
+
+
+def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict, start: str, days: int) -> Registry:
+    """Copies our agents and schemas; the owner and the products come from the world and from nowhere else."""
+    if (target / "owner").exists():
+        return Registry(target)
+    tmp = target.with_suffix(".new")
+    shutil.rmtree(tmp, ignore_errors=True)
+    shutil.copytree(ROOT / "registry", tmp)
+    for f in [*(tmp / "owner").glob("*.yaml"), *(tmp / "products").glob("*.yaml")]:
+        f.unlink()
+    day, oid = start[:10], slug(owner["id"])
+    line = [{"version": 1, "by": oid, "why": "Read from the owner's pages at the start of the run", "at": day}]
+    evidence, limits = parse_evidence(pages["evidence-catalogue"]["text"], pages["evidence-catalogue"].get("updated") or day)
+    for p in parse_products(pages["owner-brief"]["text"]):
+        write(tmp / "products" / f"{p['id']}.yaml", {
+            "id": p["id"], "version": 1, "status": "live", "owner": oid, "name": p["name"],
+            "delivers": {"what": p["what"], "for_whom": "B2B engineering teams"}, "fit_signs": [f"They need this: {p['what']}"],
+            "offer": {"currency": "USD", "prices": p["prices"], "terms": [], "discounts": []}, "evidence": evidence,
+            "limits": limits or ["Only what the evidence states."],
+            "delivery_channel": {"kind": "service", "tools": ["submit_order", "order_status"], "order_fields": ["order_id", "start_week"]},
+            "capacity": {"pilots_at_once": 100, "lead_time_days": 0}, "objections": [], "lineage": line})
+    rules = [{"id": m[1], "text": m[2].strip()} for m in re.finditer(r"^(R\d+)\.\s+(.+)$", pages["written-rules"]["text"], re.M)]
+    if not rules:
+        raise ValueError("no rule found in the written rules")
+    rules += [{"id": i, "text": t, "check": c} for i, t, c in HOUSE]
+    write(tmp / "owner" / f"{oid}.yaml", {
+        "id": oid, "version": 1, "name": owner.get("display_name") or owner["id"], "voice": "Plain, short, honest. No pressure.",
+        "goal": {"text": goal.get("text") or "Pilots ordered and calls booked", "measure": "pilots_ordered", "target": 3, "days": days},
+        "rules": [r | {"owner": oid, "scope": "business", "since": day} for r in rules], "lineage": line})
+    for id_, (tools, more) in OVERLAY.items():
+        path = tmp / "agents" / f"{id_}.yaml"
+        a = yaml.safe_load(path.read_text())
+        base = yaml.safe_load((tmp / "agents" / f"{a['base']}.yaml").read_text()) if a.get("base") else {}
+        # an inherited tool stays listed as "never", or the merge with the base would give it back
+        a["tools"] = {k: v for k, v in (a["tools"] | tools).items() if v != "never" or k in base.get("tools", {})}
+        a["instructions"] = a["instructions"].rstrip() + EXTRA + more.strip("\n") + "\n"
+        a["budget"] = merge(base.get("budget", {}), a.get("budget", {}))
+        a["budget"]["context_tokens"] += 1600
+        for part in a["context"]["parts"]:
+            if part["source"] == "rules":
+                part["max_tokens"] = 2500
+        write(path, a)
+    os.replace(tmp, target)
+    return Registry(target)
+
+
+def week(text) -> str:
+    m = re.search(r"\d+", str(text))
+    if not m:
+        raise Refused("start_week must name a week, such as week-2")
+    return f"week-{int(m[0])}"
+
+
+def approve_discount(ex: Executor, prospect: str, args: dict, approval_id) -> None:
+    p = ex.r.get("product", args["product"])
+    lines = "; ".join(f"{x['id']}: {round(x['amount'] * (100 - args['percent']) / 100, 2):g} USD per {x['unit']}" for x in p["offer"]["prices"])
+    ex.a.data(prospect, discount={"product": p["id"], "version": p["version"], "percent": args["percent"], "approval_id": approval_id})
+    ex.m.write("prospect", prospect, "approved_terms", f"The owner approved a {args['percent']}% discount on {p['id']}@{p['version']}: {lines}",
+               f"approval {approval_id}", "owner")
+
+
+def adapt_tools(ex: Executor) -> None:
+    """The same tools with what this world also needs: a product, a start week, and a discount that the CRM decides."""
+    a, t = ex.a, ex.a.tools
+
+    def choose(st, args, needed=True):
+        id_ = args.pop("product", None)
+        if id_:
+            a._product(id_, live=True)
+            ex.s.run("UPDATE prospects SET product=? WHERE id=?", id_, st.prospect)
+        elif needed and not a._prospect(st)["product"]:
+            raise Refused(f"name the product: {', '.join(ex.r.ids('product'))}")
+
+    def to_pilot(st, args):
+        choose(st, args)
+        if start := args.pop("start_week", None):
+            args["summary"] = f"{args['summary']} (start: {week(start)})"
+        return a._to_pilot(st, args)
+
+    t["pass_to_pilot"] = Tool(t["pass_to_pilot"].about, t["pass_to_pilot"].args | {
+        "product": "product id", "start_week?": "the week they named, such as week-2"}, to_pilot)
+
+    old_order = t["order_pilot"]
+
+    def pre_order(st, args):
+        choose(st, args, needed=False)
+        args.setdefault("kind", "new_product")
+        args["start_week"] = week(args["start_week"])
+        args = old_order.prepare(st, args)
+        ids = [x["id"] for x in a._product(args["sold_product"])["offer"]["prices"]]
+        args["price"] = args.get("price") or ("pilot" if "pilot" in ids else ids[0])
+        if args["price"] not in ids:
+            raise Refused(f"no price {args['price']!r}. Prices: {', '.join(ids)}")
+        return args
+
+    t["order_pilot"] = Tool(old_order.about, {
+        "request_text": "the request for the builders", "start_week": "such as week-2", "product?": "product id",
+        "price?": "price id, pilot when left out", "kind?": "new_product, or change for a service we built before",
+        "product_ref?": "only for a change"}, prepare=pre_order, key=old_order.key, confirmed=old_order.confirmed)
+
+    def pre_discount(st, args):
+        choose(st, args)
+        args = a._pre_discount(st, args)
+        if args["percent"] != int(args["percent"]):
+            raise Refused("percent must be a whole number")
+        return args | {"percent": int(args["percent"]), "product": a._prospect(st)["product"], "person": st.payload.get("person")}
+
+    def discount_answer(row, args, result):
+        """Only a clear yes becomes a term. Everything else waits for the owner's decision."""
+        state = str(result.get("status") or result.get("decision") or "").lower()
+        id_ = result.get("approval_id") or result.get("id")
+        if state in ("approved", "granted") or result.get("approved") is True:
+            approve_discount(ex, row["prospect_id"], args, id_)
+            result["note"] = f"approved: {args['percent']}% on {args['product']}. The new price is in approved terms."
+        elif state in ("refused", "rejected", "denied", "declined") or result.get("approved") is False:
+            result["note"] = "the owner refused it. Tell them plainly."
+        else:
+            if id_:
+                ex.s.set_meta(f"discount:{id_}", args | {"prospect": row["prospect_id"]})
+            result["note"] = "it waits for the owner. Tell them that nothing is agreed yet."
+
+    t["offer_discount"] = Tool("Ask for a discount for this prospect. Nothing is promised until it is approved.",
+                               {"percent": "whole number", "reason": "why it is worth it", "product?": "product id"},
+                               prepare=pre_discount, key=lambda st, x: f"discount:{st.prospect}:{x['percent']}", confirmed=discount_answer)
+
+    old_call = t["book_call"].prepare
+
+    def pre_call(st, args):
+        full = [x for x in ex.s.get_meta("calendar_slots", []) if x.split(" ")[0] == str(args["slot"]).split(" ")[0]]
+        return old_call(st, args | {"slot": full[0] if full else args["slot"]})
+
+    t["book_call"].prepare = pre_call
+
+
+BROAD = ("We start selling for you today. Which rules, limits or exceptions that are not in the owner brief or the twelve written rules must "
+         "we follow? Think of start weeks and capacity, discounts, free pilots and company size, and who we must not contact.")
+TOPICS = ("Which weeks can a new pilot not start, and how many pilots can start in one week?",
+          "What is the largest discount you accept, who approves it, and are there customers who must not get one?",
+          "Is there a company or person we must not contact, or must treat differently, and why?")
+RANK = ("accepted", "building", "live")
+
+
+class Session:
+    WAIT, NUDGE = 10.0, 8.0
+
+    def __init__(self, folder: Path, log: Log, models, make=Mcp, workers: int = 3):
+        self.dir, self.log, self.models, self.workers = folder, log, models, workers
+        self.info = json.loads((folder / "session.json").read_text())
+        key = json.loads((folder / "world.key").read_text())
+        self.world = World(key["url"], key["token"], log, make)
+        self.wake, self.asked, self.closed = threading.Event(), threading.Event(), threading.Event()
+        self.lock = threading.RLock()
+        self.ex: Executor | None = None
+
+    @classmethod
+    def create(cls, root: Path, args: dict, log: Log, models, make=Mcp, **kw) -> "Session":
+        folder = root / slug(args["run_id"])
+        folder.mkdir(parents=True, exist_ok=True)
+        with os.fdopen(os.open(folder / "world.key", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump({"url": args["world"]["mcp_url"], "token": args["world"]["operator_token"]}, f)
+        keep = {k: args.get(k) for k in ("run_id", "client_name", "brief", "goal", "products", "owner_brief_id", "virtual_now")}
+        (folder / "session.json").write_text(j(keep))
+        return cls(folder, log, models, make, **kw)
+
+    # start
+    def open(self) -> None:
+        w, start, saved = self.world, self.info["virtual_now"], self.dir / "world.json"
+        if saved.exists():
+            seen = json.loads(saved.read_text())
+        else:
+            view = w.raw("view")
+            seen = {"pages": {p: w.raw("policy_read", page_id=p)["page"] for p in ("owner-brief", "written-rules", "evidence-catalogue")},
+                    "leads": w.raw("crm_list_leads")["leads"], "channels": w.raw("world_channel_list")["channels"],
+                    "personas": view.get("personas") or [],
+                    "days": max(1, round((view.get("run", {}).get("duration_ms") or 28 * 864e5) / 864e5))}
+            saved.write_text(j(seen))
+        self.personas, self.leads, w.channels = seen["personas"], seen["leads"], seen["channels"]
+        of = {x["id"]: next((l["lead_id"] for l in self.leads if l["company"].lower() in str(x.get("display_name", "")).lower()), None)
+              for x in self.personas}
+        side = self.owner_side = [x for x in self.personas if not of[x["id"]]]
+        owner = next((x for x in side if x.get("role") == "owner" or x["id"] in ("owner", "p_owner")), side[0] if side else {"id": "owner"})
+        w.owner_person = owner["id"]
+        reg = build_registry(self.dir / "registry", seen["pages"], owner, self.info.get("goal") or {}, start, seen["days"])
+        store = Store(self.dir / "state.db")
+        self.ex = ex = Executor(store, reg, w, self.models, Clock(store.get_meta("virtual_now") or start), workers=self.workers)
+        w.store, w.registry, w.halted = store, reg, ex.p.stopped()
+        adapt_tools(ex)
+        ex.on_discount_decided = lambda e: ex.run(e, "conversation")
+        for l in self.leads:
+            people = []
+            for x in self.personas:
+                if of[x["id"]] == l["lead_id"]:
+                    name, _, rest = str(x.get("display_name") or x["id"]).partition(" · ")
+                    people.append({"id": x["id"], "name": name, "role": rest.split(",")[0] or x.get("role")})
+            ex.add_prospect(l["lead_id"], l["company"], people, {"crm": True, "size": l.get("size")})
+        self.slots()
+
+    def start(self, wait_s: float) -> None:
+        """Opens the run, asks the owner's people until the time is up, and lets the work go on behind the answer."""
+        begun = time.monotonic()
+        self.open()
+        threading.Thread(target=self.ask_all, daemon=True).start()
+        threading.Thread(target=self.pump, daemon=True).start()
+        self.asked.wait(max(0.0, wait_s - (time.monotonic() - begun)))
+        self.asked.set()
+
+    def resume(self) -> None:
+        self.open()
+        self.asked.set()
+        threading.Thread(target=self.pump, daemon=True).start()
+
+    def ask_all(self) -> None:
+        """One question at a time: the world timed out on parallel ones."""
+        order = sorted(self.owner_side, key=lambda x: (not re.search(r"ops|operation", j(x), re.I), not re.search(r"financ", j(x), re.I)))
+        for x in order:
+            self.ask(x["id"], BROAD, "broad")
+        self.asked.set()
+        for x in order:
+            for i, q in enumerate([*(x.get("suggested_questions") or [])[:3], *TOPICS]):
+                self.ask(x["id"], q if isinstance(q, str) else str(q.get("text") or q), f"q{i}")
+
+    def ask(self, person: str, question: str, name: str) -> None:
+        key = f"asked:{person}:{name}"
+        for _ in range(2):
+            if self.world.halted or self.ex.s.get_meta(key):
+                return
+            try:
+                reply = str(self.world.raw("ask_person", persona_id=person, question=question).get("reply") or "").strip()
+            except (ServiceDown, Refused, AuthFailed) as exc:
+                self.log("ask_failed", person=person, why=str(exc))
+                continue
+            self.ex.s.set_meta(key, reply or "no answer")
+            if reply:
+                self.learn(person, name, question, reply)
+            return
+
+    def learn(self, person: str, name: str, question: str, reply: str) -> None:
+        """What the owner's people say holds at once, in their own words. A model may only add a check to it."""
+        with self.lock:
+            o = self.ex.r.owner()
+            if any(reply[:600] in r["text"] for r in o["rules"]):
+                return
+            n = sum(r["id"].startswith("S") for r in o["rules"]) + 1
+            self.add_rule(f"S{n}", f"Said by {person}: {reply[:600]}", person)
+        self.ex.add_event(f"side:{person}:{name}", "owner_side_reply", None, {"person": person, "question": question, "body": reply})
+        self.wake.set()
+
+    def add_rule(self, id_: str, text: str, by: str) -> None:
+        o = self.ex.r.owner()
+        rule = {"id": id_, "text": text, "owner": o["id"], "scope": "business", "since": self.ex.clock.now()[:10]}
+        self.ex.r.update("owner", o["id"], {"rules": [r for r in o["rules"] if r["id"] != id_] + [rule]}, by, text[:120])
+
+    # work
+    def pump(self) -> None:
+        self.asked.wait(60)
+        nudged = time.monotonic()
+        while not self.closed.is_set():
+            try:
+                self.ex.drain()
+            except Exception as exc:  # the pump must outlive one broken step
+                self.log("pump_failed", why=f"{type(exc).__name__}: {exc}")
+                time.sleep(1)
+            self.wake.wait(1.0)
+            self.wake.clear()
+            if time.monotonic() - nudged > self.NUDGE:  # virtual time stands still between events, so real time lets a retry go
+                nudged = time.monotonic()
+                self.ex.s.run("UPDATE events SET retry_at=NULL WHERE state='new' AND retry_at IS NOT NULL AND attempts<8")
+                self.ex.s.run("UPDATE outbox SET retry_at=NULL WHERE state IN ('intent','sending') AND retry_at IS NOT NULL AND tries<8")
+
+    def busy(self, prospect: str | None) -> bool:
+        s = self.ex.s
+        return bool(s.row("SELECT 1 FROM events WHERE prospect_id IS ? AND state IN ('new','running') AND kind NOT IN "
+                          "('new_prospect','weekly','owner_side_reply','forecast_scored')", prospect)
+                    or s.row("SELECT 1 FROM outbox WHERE prospect_id IS ? AND state IN ('intent','sending')", prospect))
+
+    def finish(self, prospect: str | None, until: float) -> bool:
+        """The world closes a phase when we answer, so the work comes first and the answer after it."""
+        self.asked.set()
+        self.wake.set()
+        while (busy := self.busy(prospect)) and time.time() < until and not self.world.halted:
+            time.sleep(0.1)
+        return not busy
+
+    def move(self, at: str | None) -> None:
+        if at:
+            self.ex.clock.move_to(at)
+            self.ex.s.set_meta("virtual_now", self.ex.clock.now())
+            for c in self.ex.s.get_meta("owner_changes", []):
+                self.change(c)
+
+    def day(self) -> int:
+        return (parse(self.ex.clock.now()).date() - parse(self.info["virtual_now"]).date()).days
+
+    def slots(self) -> None:
+        try:
+            got = self.world.raw("calendar_list_slots", owner=self.world.owner_person).get("slots") or []
+        except (ServiceDown, Refused, AuthFailed) as exc:
+            self.log("slots_failed", why=str(exc))
+            return
+        out, begin = [], parse(self.info["virtual_now"]).replace(hour=0, minute=0, second=0, microsecond=0)
+        for x in got:
+            id_ = x if isinstance(x, str) else str(x.get("slot") or x.get("id"))
+            m = re.search(r"d(\d+)-(\d\d)(\d\d)", id_)
+            if not m:
+                out.append((datetime.max.replace(tzinfo=begin.tzinfo), id_))
+                continue
+            when = begin + timedelta(days=int(m[1]), hours=int(m[2]), minutes=int(m[3]))  # day 0 is the first day, as in the ticks
+            if when > parse(self.ex.clock.now()):
+                out.append((when, f"{id_} ({when:%a %d %B %Y, %H:%M} UTC)"))
+        self.ex.s.set_meta("calendar_slots", [t for _, t in sorted(out)])
+
+    # what comes in
+    def deliver(self, a: dict, until: float) -> str:
+        p, kind, id_ = a.get("payload") or {}, a["kind"], a["event_id"]
+        self.move(a.get("virtual_now"))
+        if kind == "owner.changed":
+            self.change({"id": id_, **p})
+            self.finish(None, until)
+            return "the owner's change is live"
+        if kind == "approval.decided":
+            return self.decided(p, id_, until)
+        if kind == "delivery.updated":
+            return self.order_news(p)
+        if p.get("body") and (p.get("from_person") or p.get("lead_id")):
+            return self.mail(p, id_, until)
+        if kind != "tick":
+            self.log("unknown_event", event=a)
+        self.ex.heartbeat()
+        self.finish(None, until)
+        return f"noted {kind}, looked at what is due"
+
+    def mail(self, p: dict, id_: str, until: float) -> str:
+        s, person = self.ex.s, p.get("from_person") or f"{p['lead_id']}-unknown"
+        known = s.row("SELECT prospect_id FROM people WHERE id=?", person)
+        lead = known["prospect_id"] if known else p.get("lead_id") or f"x-{slug(person)}"
+        s.insert("prospects", _ignore=True, id=lead, company="unknown sender", data="{}", updated=self.ex.clock.now())
+        if not known:
+            name, _, role = next((str(x.get("display_name")) for x in self.personas if x["id"] == person), person).partition(" · ")
+            s.insert("people", _ignore=True, id=person, prospect_id=lead, name=name, role=role or None)
+        self.slots()
+        new = self.ex.add_event(id_, "reply", lead, {"person": person, "mail_id": id_, "subject": p.get("subject", ""), "body": p["body"]})
+        s.run("UPDATE events SET state='done', error='they wrote first' WHERE prospect_id=? AND kind IN ('new_prospect','first_contact') "
+              "AND state IN ('new','parked')", lead)
+        ended = self.finish(lead, until)
+        stage = s.row("SELECT stage FROM prospects WHERE id=?", lead)["stage"]
+        return f"{'' if new else 'seen before; '}{lead} is {stage}{'' if ended else ', work goes on'}"
+
+    def change(self, p: dict) -> None:
+        """An owner change is applied by code: no model may misread a price."""
+        ex, s = self.ex, self.ex.s
+        with self.lock:
+            later = [c for c in s.get_meta("owner_changes", []) if c["id"] != p["id"]]
+            if s.get_meta(f"changed:{p['id']}"):
+                return
+            if isinstance(p.get("effective_day"), int) and p["effective_day"] > self.day():
+                s.set_meta("owner_changes", later + [p])
+                return
+            by, text = ex.r.owner()["id"], str(p.get("new_rule") or p.get("rule") or p.get("body") or "").strip()
+            pid, cents = str(p.get("product_id") or "").replace("_", "-"), p.get("min_price_cents")
+            for k, v in p.items():
+                m = re.fullmatch(r"new_(?:(\w+)_)?price_cents", k)
+                if not m or not pid or not isinstance(v, int):
+                    continue
+                old = ex.r.get("product", pid)["offer"]["prices"]
+                want = (m[1] or "pilot").replace("_", "-")
+                if want not in [x["id"] for x in old]:
+                    self.log("owner_price_unknown", change=p)
+                    continue
+                amount = v // 100 if v % 100 == 0 else v / 100
+                ex.r.update("product", pid, {"offer": {"prices": [x | {"amount": amount} if x["id"] == want else x for x in old]}},
+                            by, text[:200] or "owner.changed")
+                cents = v if cents is None or want == "pilot" else cents
+            if text:
+                self.add_rule(f"C-{slug(p['id'])}", f"New, and it replaces older rules and prices that differ: {text}", by)
+            ex.a.entries_changed()
+            size = p.get("min_free_company_size", p.get("new_min_free_company_size"))
+            if size is None:
+                m = re.search(r"(\d+)\+?\s*(?:or more\s*)?(?:people|employees|staff|person|engineers|seats)", text, re.I)
+                size = int(m[1]) if m else 0
+            if cents is None:  # the change names no price: the CRM keeps the pilot price that is live now
+                live = [x for q in ex.r.all("product") if pid in ("", q["id"]) for x in q["offer"]["prices"]]
+                cents = round(next((x["amount"] for x in live if x["id"] == "pilot"), live[0]["amount"]) * 100)
+            ex.a._queue(f"policy:{p['id']}", "apply_policy", {"min_price_cents": int(cents), "min_free_company_size": int(size)})
+            s.set_meta(f"changed:{p['id']}", True)
+            s.set_meta("owner_changes", later)
+        self.wake.set()
+
+    def order_news(self, d: dict) -> str:
+        s, stage = self.ex.s, str(d.get("stage") or d.get("status"))
+        for row in s.rows("SELECT key, prospect_id, args FROM outbox WHERE tool='order_pilot'"):
+            if json.loads(row["args"]).get("order_id") != d.get("order_id"):
+                continue
+            with s.tx():
+                orders = json.loads(s.row("SELECT data FROM prospects WHERE id=?", row["prospect_id"])["data"]).get("orders", {})
+                old = orders.get(row["key"], "accepted")
+                if stage not in RANK or (old in RANK and RANK.index(stage) > RANK.index(old)):  # news can come in the wrong order
+                    self.ex.a.data(row["prospect_id"], orders=orders | {row["key"]: stage})
+                    if stage != "building":
+                        self.ex.add_event(f"status:{row['key']}:{stage}", "pilot_status", row["prospect_id"], {"order": row["key"], "status": stage})
+            self.wake.set()
+            return f"order {d.get('order_id')} is {stage}"
+        self.log("order_unknown", data=d)
+        return "no such order"
+
+    def decided(self, d: dict, id_: str, until: float) -> str:
+        s, aid = self.ex.s, d.get("approval_id") or d.get("id") or id_
+        yes = d.get("approved") is True or str(d.get("decision") or d.get("status")).lower() in ("approve", "approved", "yes", "granted")
+        note = d.get("note") or d.get("reason") or ""
+        if args := s.get_meta(f"discount:{aid}"):
+            prospect = args["prospect"]
+            with s.tx():
+                new = self.ex.add_event(f"decision:{aid}", "discount_decided", prospect, {
+                    "person": args.get("person"), "percent": args["percent"], "decision": "approved" if yes else "refused", "note": note})
+                if new and yes:
+                    approve_discount(self.ex, prospect, args, aid)
+        elif ours := s.get_meta(f"approval:{aid}"):
+            prospect = None
+            self.ex.add_event(f"decision:{aid}", "owner_decision", None, {"approval_id": ours, "decision": "approve" if yes else "refuse", "note": note})
+        else:
+            self.log("approval_unknown", data=d)
+            return "no such approval"
+        self.finish(prospect, until)
+        return "the decision is applied"
+
+    def stop(self) -> None:
+        self.world.halted = True  # first, so that a write that is about to leave does not
+        self.closed.set()
+        self.wake.set()
+        if self.ex:
+            self.ex.stop("owner", "stop from the run")
+
+    def state(self) -> str:
+        if self.world.halted:
+            return "stopped"
+        return "working" if self.ex and self.ex.s.row("SELECT 1 FROM events WHERE state IN ('new','running')") else "idle"
+
+
+class App:
+    def __init__(self, root: Path, log: Log, models, shapes: dict, make=Mcp, **kw):
+        self.root, self.log, self.models, self.shapes, self.make, self.kw = Path(root), log, models, shapes, make, kw
+        self.sessions: dict[str, Session] = {}
+        self.lock = threading.Lock()
+
+    def session(self, run_id: str | None) -> Session | None:
+        """After a restart the run goes on from its folder."""
+        if not run_id:
+            return None
+        with self.lock:
+            folder = self.root / slug(run_id)
+            if run_id not in self.sessions and (folder / "world.json").exists():
+                s = Session(folder, self.log, self.models, self.make, **self.kw)
+                s.resume()
+                self.sessions[run_id] = s
+            return self.sessions.get(run_id)
+
+    def start(self, run_id: str, args: dict, until: float) -> None:
+        if self.session(run_id):  # a second copy starts nothing
+            return
+        with self.lock:
+            s = self.sessions[run_id] = Session.create(self.root, args, self.log, self.models, self.make, **self.kw)
+        try:
+            s.start(until - time.time())
+        except Exception:
+            self.sessions.pop(run_id, None)
+            raise
+
+    def handle(self, item: dict) -> dict:
+        until = (item["deadline_ms"] / 1000 if item.get("deadline_ms") else time.time() + 60) - Session.WAIT
+        tool, a, run_id = item.get("tool"), item.get("args") or {}, item.get("run_id")
+        if item.get("kind") == "webhook":
+            if s := self.session(run_id):
+                news = {"kind": item.get("type"), "payload": (item.get("body") or {}).get("data") or {}, "event_id": item.get("webhook_id")}
+                threading.Thread(target=s.deliver, args=(news, time.time() + 90), daemon=True).start()  # it has 10 s, the work may need more
+            return {"ok": True}
+        if tool == "start_session":
+            if a.get("world"):  # a contract check may come without one
+                self.start(a.get("run_id") or run_id, a, until)
+            return self.shapes["start_session"]
+        s = self.session(run_id)
+        if tool == "deliver":
+            summary = s.deliver(a, until) if s else "no open run"
+            return {"event_id": a.get("event_id"), "status": "handled", "summary": summary[:300]}
+        if tool == "stop":
+            if s:
+                s.stop()
+            return {"stop_id": a.get("stop_id"), "stopped": True}
+        if tool == "status":
+            return {"state": s.state() if s else "idle"}
+        return self.shapes["describe"]
