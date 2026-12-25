@@ -42,8 +42,9 @@ from the approved template, and follow-ups, due promises and order states are ch
 | Outreach writes one template, not 30 mails | The owner approves one text. One model call serves every prospect |
 | No agent for opt-outs, first mails, timing | Code does it the same way each time and at no cost |
 
-A `solo` record holds the tools and words of all five agents. The boundary set in [evals](evals/README.md) runs both sides on
-the same frozen cases, three times each.
+A `solo` record holds the tools and words of all five agents. The boundary set in [evals](evals/README.md) can run both sides on
+the same frozen cases. The live comparison has not been run yet. So this split rests on the reasons above, not on a
+measurement ([CLAIMS.md](CLAIMS.md), gap 4).
 
 ## How runs persist and resume
 All state is in one SQLite file ([store.py](opagent/store.py)). After each model answer and each action the run saves its
