@@ -69,6 +69,27 @@ def test_opt_out_is_read_by_code(body, who):
     assert opt_out(body) == who
 
 
+@pytest.mark.parametrize("body, subject, who", [
+    ("Please opt me out permanently.", "Unsubscribe", "person"), ("Please opt us out.", "", "team"), ("I want to opt out.", "", "person"),
+    ("Opting out of all emails, thanks.", "", "person"), ("Thanks, bye.", "Unsubscribe", "person"), ("Thanks.", "Re: opt out", "person"),
+    ("Can I opt out of the quarterly plan?", "", None), ("We want to opt out of the quarterly plan.", "", None),
+    ("Can users unsubscribed by mistake come back?", "Unsubscribe flow in our app", None)])
+def test_opt_out_in_other_words_and_in_the_subject(body, subject, who):
+    assert opt_out(body, subject) == who
+
+
+def test_opt_out_is_recorded_and_a_colleague_who_writes_first_is_noted(tmp_path):
+    ex = build(tmp_path, {"reply": [say(mail())]})
+    ex.s.insert("people", id="colleague", prospect_id="p1", name="Colleague", role="CTO")
+    talk(ex, "Please opt me out permanently.", "m1")
+    ex.drain()
+    assert [r["args"]["person"] for r in ex.service.seen("record_opt_out")] == ["hana"]
+    assert ex.service.seen("record_inbound_contact") == [] and ex.service.seen("send_message") == []
+    ex.add_event("ev-m2", "reply", "p1", {"mail_id": "m2", "person": "colleague", "body": "I have a question."})
+    ex.a.flush()
+    assert [(r["key"], r["args"]["person"]) for r in ex.service.seen("record_inbound_contact")] == [("inbound:ev-m2", "colleague")]
+
+
 def test_opt_out_stops_waiting_mail_and_calls_no_model(tmp_path):
     ex = build(tmp_path, {"reply": [say(mail())]})
     ex.models.checker = lambda t: None  # no second reader: the mail waits for the owner

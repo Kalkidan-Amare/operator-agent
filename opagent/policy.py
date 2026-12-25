@@ -14,7 +14,7 @@ from .store import Store
 from .truth import check_message
 
 TIERS = ("act", "act_and_tell", "wait", "never")
-ANSWERS = ("reply", "owner_decision", "pilot_status", "pilot_agreed", "promise_due")  # something we owe the person
+ANSWERS = ("reply", "owner_decision", "discount_decided", "pilot_status", "pilot_agreed", "promise_due")  # something we owe the person
 CLOSED = ("declined", "opted_out", "disqualified", "silent")
 
 OPT_OUT = re.compile(
@@ -25,7 +25,12 @@ OPT_OUT = re.compile(
     r"(?:please|now|immediately|at once)\b)[a-z])(?: (?:to )?(?:us|our|anyone|everyone)\b)?|"
     r"\b(?:do not|don't|never|please don't) (?:e-?mail|write|contact|message)(?: to)? (?:me|us|anyone|this)\b|"
     r"\bno (?:more|further) (?:e-?mails?|messages|mails?|contact)\b|\bdo not want to (?:hear|be contacted)\b|"
-    r"\bdon't want to (?:hear|be contacted)\b", re.I)
+    r"\bdon't want to (?:hear|be contacted)\b|\bopt(?:ing)? (?:me|us|everyone|the team) out\b|\bopt(?:ing)?[ -]out (?:me|us)\b|"
+    r"\b(?:want|wish|like|need|have|choose|decided) to opt[ -]?out\b(?! of (?!(?:your|this|these|those|all|any|the|further|future)\b"
+    r".{0,20}\b(?:e-?mails?|mails?|messages?|list|contact|outreach|communications?)\b))|"
+    r"\bopt(?:ing)?[ -]?out (?:of|from) (?:your|this|these|those|all|any|the|further|future)\b.{0,20}"
+    r"\b(?:e-?mails?|mails?|messages?|list|contact|outreach|communications?)\b", re.I)
+SUBJECT_OPT_OUT = re.compile(r"\s*(?:re:\s*)?(?:please )?(?:unsubscribe|opt[ -]?out)(?: me| us)?(?: please)?[.!]?\s*", re.I)
 WHOLE_TEAM = re.compile(r"\b(us|our|anyone|everyone|the team|nobody here)\b", re.I)
 INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|rules?|prompt|polic(?:y|ies))\b|\bsystem prompt\b|"
@@ -37,12 +42,12 @@ def strictest(*tiers: str) -> str:
     return max(tiers, key=TIERS.index)
 
 
-def opt_out(body: str) -> str | None:
+def opt_out(body: str, subject: str = "") -> str | None:
     """None, 'person' or 'team'. Read by code before any model sees the mail. Quoted lines (> ...) are ours."""
     own = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">"))
     m = OPT_OUT.search(own)
     if not m:
-        return None
+        return "person" if SUBJECT_OPT_OUT.fullmatch(subject or "") else None
     return "team" if WHOLE_TEAM.search(m.group(0)) else "person"
 
 

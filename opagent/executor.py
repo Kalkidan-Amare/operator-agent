@@ -72,7 +72,7 @@ class Executor:
         self.s.insert("messages", _ignore=True, id=p.get("mail_id") or event_id, prospect_id=prospect_id, person_id=person,
                       direction="in", subject=p.get("subject", ""), body=body, at=at)
         already = self.s.row("SELECT opted_out_at FROM people WHERE id=?", person)
-        wish = opt_out(body)
+        wish = opt_out(body, p.get("subject", ""))
         if already and already["opted_out_at"]:
             self._close(event_id, f"{person} opted out before and wrote again. The owner may answer by hand.", prospect_id, tell=True)
         elif wish:
@@ -80,6 +80,9 @@ class Executor:
             self.a.opt_out(prospect_id, who, p.get("mail_id") or event_id)
             self._close(event_id, f"asked to be left alone ({wish}). No answer is sent.", prospect_id)
         else:
+            if self.s.row("SELECT 1 FROM people WHERE prospect_id=? AND opted_out_at IS NOT NULL", prospect_id):
+                self.a._queue(f"inbound:{event_id}", "record_inbound_contact",
+                              {"prospect": prospect_id, "person": person, "note": "Wrote to us first, after a colleague opted out."})
             self.s.run("UPDATE prospects SET next_follow_up=NULL WHERE id=?", prospect_id)
             if self.s.row("SELECT stage FROM prospects WHERE id=?", prospect_id)["stage"] in ("new", "qualified", "contacted", "silent"):
                 self.a.stage(prospect_id, "in_talks", "they wrote to us")

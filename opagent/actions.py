@@ -64,7 +64,7 @@ class Tool:
     confirmed: Callable | None = None          # (row, args, result) -> None, in the transaction that confirms
 
 
-DONE_ORDERS = ("released", "completed", "done", "failed", "cancelled", "rejected")
+DONE_ORDERS = ("live", "released", "completed", "done", "failed", "cancelled", "rejected")
 
 
 def slug(text: str) -> str:
@@ -163,6 +163,8 @@ class Actions:
         state = self.deliver(key)
         if state == "confirmed" and tier == "act_and_tell":
             self._tell(f"told:{key}", f"{st.agent['id']} did {name} for {st.prospect or 'the business'}: {j(args)[:400]}", st)
+        if state == "confirmed" and (note := json.loads(self.s.row("SELECT result FROM outbox WHERE key=?", key)["result"] or "{}").get("note")):
+            return str(note)
         return {"confirmed": "done", "sending": "accepted by our outbox, it goes out when the service is back"}.get(state, state)
 
     def _clean(self, tool: Tool, args: dict) -> dict:
@@ -374,6 +376,8 @@ class Actions:
             for person in people:
                 self.s.run("UPDATE people SET opted_out_at=?, opt_out_source=? WHERE id=? AND opted_out_at IS NULL",
                            self.now(), source, person)
+                self._queue(f"opt-out:{person}", "record_opt_out", {"prospect": prospect_id, "person": person,
+                                                                    "reason": f"Asked to be left alone, in {source}."})
                 for r in self.s.rows("SELECT * FROM outbox WHERE prospect_id=? AND state IN ('waiting','intent') "
                                      "AND tool IN ('send_message','book_call')", prospect_id):
                     if json.loads(r["args"]).get("person") == person:
