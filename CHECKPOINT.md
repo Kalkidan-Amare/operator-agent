@@ -10,4 +10,4 @@ Phase: units | Branch: core-executor (main is at 7374de8)
 ## Running services
 - none
 ## Paused
-- yes, by the user, evening of 25 Dec. No run is open, nothing runs.
+- no; resumed by the user in the evening of 25 Dec
