@@ -292,3 +292,22 @@ def test_the_live_run_needs_its_key_file():
     with pytest.raises(SystemExit):
         main([])
     assert MODELS_DOWN not in (0, 1)
+
+
+def test_the_written_results_say_what_the_traces_say(cycle):
+    from scripts import make_results as mr
+    _, s, out = cycle
+    text = mr.files(out)
+    rows = [json.loads(x) for f in sorted((out / "traces").glob("day-*.jsonl")) for x in f.read_text().splitlines()]
+    total = f"| **all** | {s['cost']['total']['calls']} | {s['cost']['total']['tokens_in']} | {s['cost']['total']['tokens_out']} | {sum(r['cost_usd'] for r in rows if r['model']):.6f} |"
+    assert text["RESULTS.md"].count(total) == 2  # by agent and by day
+    assert f"| `calls_booked` | 8 | {s['goal']['result']} |" in text["RESULTS.md"] and "FAKE" in text["RESULTS.md"]
+    assert "Actions of the last table that ran without waiting: 0." in text["AUTONOMY.md"]
+    assert "Model calls in between: 0." in text["AUTONOMY.md"] and "1 found and kept as information" in text["AUTONOMY.md"]
+
+
+def test_an_action_that_skipped_the_owner_is_counted():
+    from opagent.registry import Registry
+    from scripts import make_results as mr
+    row = {"file": "day-01.jsonl", "seq": 5, "agent": "pilot", "tool": "order_pilot", "args": {}, "tier": "act", "outcome": "done", "step": "act 1.1", "model": None}
+    assert "Actions of the last table that ran without waiting: 1." in mr.autonomy(Registry(mr.ROOT / "registry"), [row])
