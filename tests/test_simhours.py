@@ -9,7 +9,7 @@ import pytest
 from opagent.mcpclient import McpDown
 from opagent.registry import Registry
 from opagent.relay import Log
-from opagent.simhours import App, approve_discount, parse_evidence, parse_products
+from opagent.simhours import App, approve_discount, parse_evidence, parse_products, whole
 from tests.fakes import Script, mail, say, build
 
 PAGES = json.loads((Path(__file__).parent / "pages" / "practice.json").read_text())
@@ -645,6 +645,12 @@ A, B = {"pilot": 4000, "plan": 18000}, {"price": 600, "pilot-add-on": 400}
     ("Every Product A customer gets a $500 credit.", {}, {}, 1), ("Product A is $500 off this week.", {}, {}, 1),
     ("Product A has a $250 late fee.", {}, {}, 1), ("The Product A pilot is $4,500 or it is $4,700.", {}, {}, 1),
     ("The Product A pilot is now $450,000.", {}, {}, 1), ("No Product A pilot for a budget of $2,000.", {}, {}, 0),
+    ("From today sell the Product A pilot for $4,500.", {"pilot": 4500}, {}, 0), ("Charge $4,500 for the Product A pilot.", {"pilot": 4500}, {}, 0),
+    ("Charge $19,000 for the Product A plan.", {"plan": 19000}, {}, 0), ("Charge $500 for late payment on Product A.", {}, {}, 1),
+    ("The Product A pilot is now only $4,500.", {"pilot": 4500}, {}, 0), ("The Product A pilot is now US$4,500.", {"pilot": 4500}, {}, 0),
+    ("The Product A pilot is not $4,000 but $4,500.", {"pilot": 4500}, {}, 0), ("The Product A pilot is no longer $4,000, it is $4,500.", {"pilot": 4500}, {}, 0),
+    ("The Product A pilot price is now 4,700.", {}, {}, 1), ("The Product A pilot is now \u20ac4,500.", {}, {}, 1),
+    ("The Product A pilot is now 2 weeks long.", {}, {}, 0),
     ({"product_id": "product-a", "new_price": 4500}, {"pilot": 4500}, {}, 0), ({"product_id": "product-a", "pilot_price_cents": "450000"}, {"pilot": 4500}, {}, 0),
     ({"product_id": "product-a", "old_price_cents": 400000, "new_price_cents": 450000}, {"pilot": 4500}, {}, 0),
     ({"product_id": "product-a", "new_price": "to be decided"}, {}, {}, 1)])
@@ -677,6 +683,9 @@ def ordered(r):
 
 @pytest.mark.parametrize("body, products", [
     ("We want products A and B, start week 2.", ["product-a", "product-b"]), ("We take both products.", ["product-a", "product-b"]),
+    ("We want A and B, start week 2.", ["product-a", "product-b"]), ("We will take product A and B.", ["product-a", "product-b"]),
+    ("Product A as well as B, please.", ["product-a", "product-b"]), ("Please order both for week 2.", ["product-a", "product-b"]),
+    ("Both please", ["product-a", "product-b"]), ("Order Product A, our teams A and B will use it.", ["product-a"]),
     ("Order Product A for both of us.", ["product-a"]), ("Order Product A, not a big change.", ["product-a"])])
 def test_two_products_in_one_mail_are_two_orders(run, body, products):
     both = agree("product-a", "product-b")
@@ -696,6 +705,25 @@ def test_an_order_event_is_about_its_own_product(run):
     ex.on_pilot_agreed({"prospect_id": "p1", "payload": json.dumps({"product": "product-b"})})
     ex.on_pilot_status({"prospect_id": "p1", "payload": json.dumps({"order": "pilot:p1:product-a"})})
     assert seen == ["product-b", "product-a"]
+    assert ex.s.row("SELECT product FROM prospects WHERE id='p1'")["product"] == "product-b"  # the talk goes on about the product it was about
+
+
+def test_a_change_that_is_half_clear_says_what_is_live_and_what_is_not(run):
+    r = run()
+    assert change(r, {"new_rule": "The Product A pilot is now $4,500. Every customer gets a $300 credit."})["product-a"]["pilot"] == 4500
+    told = json.loads(r.s.ex.s.row("SELECT args FROM outbox WHERE key='change-unclear:c'")["args"])
+    assert "product-a pilot is now 4500" in json.dumps(told) and "did not change a price for that one" in json.dumps(told)
+
+
+def test_a_long_answer_is_cut_between_rules_or_not_kept(run):
+    lines = "\n".join(f"- never sell to company {i} without approval" for i in range(30))
+    assert whole(lines).endswith("without approval") and len(whole(lines)) <= 600
+    assert whole("never sell to them without approval and " * 30) == ""
+    r = run()
+    before = len(r.s.ex.r.owner()["rules"])
+    r.s.learn("p_owner", "long", "q", "never sell to them without approval and " * 30)
+    assert len(r.s.ex.r.owner()["rules"]) == before
+    assert r.s.ex.s.row("SELECT 1 FROM outbox WHERE key='answer-not-kept:p_owner:long'")
 
 
 def test_a_refused_second_order_can_be_explained(run):

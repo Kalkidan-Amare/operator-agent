@@ -190,13 +190,18 @@ MONEY = re.compile(r"(?P<label>[A-Za-z][A-Za-z \-]*?):?\s*\$(?P<n>\d[\d,]*(?:\.\
 
 # an amount in the owner's words, and what the words around it make of it
 N = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
-AMOUNT = re.compile(rf"(?:\$|\bUSD)\s?(?P<a>{N})(?P<ak>\s?k\b)?|\b(?P<b>{N})(?P<bk>\s?k)?\s?(?:USD|dollars)\b", re.I)
+AMOUNT = re.compile(rf"(?:(?:\bUS)?\$|\bUSD)\s?(?P<a>{N})(?P<ak>\s?k\b)?|\b(?P<b>{N})(?P<bk>\s?k)?\s?(?:USD|dollars)\b", re.I)
 NOT_A_PRICE = re.compile(r"\s*(?:(?:USD|dollars)\s+)?(?:(?!no\b|and\b|with|or\b|instead\b)[a-z-]+\s+)?(?:off|credits?|fees?|discounts?|refunds?|rebates?|deposits?)\b", re.I)
 NOT_A_PRICE_BEFORE = re.compile(r"\b(?:credit|fee|discount|refund|rebate|deposit)s?(?: (?:of|is|to|at|now))*\s*$", re.I)
-OLD_PRICE = re.compile(r"(?:\b(?:from|was|previously|formerly|instead of|rather than|not)|\b(?:old|previous|former)\b[^$]{0,25})\s*$", re.I)
+OLD_PRICE = re.compile(r"(?:\b(?:from|was|previously|formerly|instead of|rather than|not|no longer)|\b(?:old|previous|former)\b[^$]{0,25})\s*$", re.I)
 RAISED_TO = re.compile(r"\b(?:goes|go|going|raised?|raises|increased?|increases|moves?|moved) up to\s*$", re.I)
 THRESHOLD = re.compile(r"\b(?:above|over|below|under|least|most|than|exceed\w*|worth|budgets?(?: of)?|up to)\s*$", re.I)  # "deals above $50,000"
-NEW_PRICE = re.compile(r"(?:\b(?:is|are|now|to|of|at|costs?|be|pilot|plan|add-on|price)|[=:])\s*$", re.I)
+NEW_PRICE = re.compile(r"(?:\b(?:is|are|now|to|of|at|costs?|be|pilot|plan|add-on|price)(?: only| just)?|[=:]|"
+                       rf"\bnot (?:US)?\$?(?:{N})(?: USD| dollars)?,? but|\bsell\b[^.$]*\b(?:pilots?|plans?|add-ons?) for)\s*$", re.I)
+CHARGE = re.compile(r"\bcharge\s*$", re.I)
+CHARGE_FOR = re.compile(r"\s*(?:USD |dollars )?for\b[^.$]*?\b(?:pilot add-on|pilot|plan|add-on)\b", re.I)
+# an amount without dollars where a price should stand: "the price is now 4,700", "\u20ac4,500"
+OTHER_MONEY = re.compile(rf"[\u20ac\u00a3]\s?\d|\b(?:price|pilot|plan|add-on)\b[^.\d$]{{0,30}}?(?:\b(?:is|to|at|now|only)|[:=])\s+(?:{N})(?=\s*(?:[,;.!?](?:\s|$)|$|(?:from|for|and|instead)\b))", re.I)
 OWNER_SIDE = re.compile(r"\b(?:owner|ops|operations|financ\w*)\b", re.I)
 
 
@@ -208,9 +213,15 @@ def names(product: dict, text: str) -> bool:
 
 def names_in_list(product: dict, text: str, products: int) -> bool:
     """"products A and B", or "both products" when we sell exactly two."""
-    if products == 2 and re.search(r"\bboth(?: (?:the )?(?:products|pilots)\b| of them\b|\s*(?:[.,!\n]|$))", text, re.I):
+    if products == 2 and re.search(r"\bboth(?: (?:the )?(?:products|pilots)\b| of them\b|\s*(?:[.,!\n]|$)| (?:please|starting|to start|(?:for|from|in) week)\b)", text, re.I):
         return True
+    text = re.sub(r"\bas well as\b", "and", text, flags=re.I)
+    # "we want A and B": the letters alone, right after a verb that orders
+    text = re.sub(r"\b((?i:want|take|order|need|buy|start|get|with)) (?=[A-Z] ?(?:,|&|\+|and\b|plus\b) ?[A-Z]\b)", r"\1 products ", text)
     last = {product["id"].split("-")[-1].lower(), product["name"].split()[-1].lower()}  # product-b, Weekly Report
+    for m in re.finditer(r"\bproduct\s+\w+\s*(?:(?:,|&|\+)\s*(?:and\s+)?|\b(?:and|plus)\s+)(\w+)", text, re.I):  # "product A and B", nothing between
+        if m[1].lower() in last and m[1] != "a":
+            return True
     for m in re.finditer(r"\b(?:products|both)\s+(\w+(?:(?:\s*(?:,|&|\+)\s*|\s+)(?:(?:and|plus)\s+)?(?:product\s+)?\w+)*)", text, re.I):
         for x in re.finditer(r"(?:^|,|&|\+|\band\b|\bplus\b)\s*(?:and\s+|plus\s+)?(?:product\s+)?(\w+)(?=(\s+\w+)?)", m[1], re.I):
             article = x[1] == "a" and x[2] and x[2].split()[0].lower() not in ("and", "plus")  # "products B and a demo"
@@ -226,11 +237,11 @@ def last_price_id(text: str) -> str:
 
 
 def whole(reply: str, limit: int = 600) -> str:
-    """At most `limit` characters that end with a full sentence: half a rule can say the opposite of the rule."""
+    """At most `limit` characters that end with a full sentence or list line, or nothing: half a rule can say the opposite of it."""
     if len(reply) <= limit:
         return reply
-    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", reply[:limit + 1])]
-    return reply[:ends[-1]] if ends else reply[:limit].rsplit(" ", 1)[0]
+    ends = [m.start() + len(m[0].rstrip()) for m in re.finditer(r"[.!?](?=\s)|\n(?=\s*(?:[-*\u2022]|\d+[.)]|\n))", reply[:limit + 1])]
+    return reply[:ends[-1]] if ends else ""
 
 
 def price_id(label: str) -> str:
@@ -630,15 +641,15 @@ class Session:
         with self.lock, self.ex.r.changing():
             o = self.ex.r.owner()
             kept = whole(reply)
-            if any(kept in r["text"] for r in o["rules"]):
+            if kept and any(kept in r["text"] for r in o["rules"]):
                 return
             side = [r for r in o["rules"] if re.fullmatch(r"S\d+", r["id"])]
             said = f"Said by {person}: {kept}"
-            if len(said) <= self.SIDE_CHARS - sum(len(r["text"]) + 6 for r in side):
+            if kept and len(said) <= self.SIDE_CHARS - sum(len(r["text"]) + 6 for r in side):
                 self.add_rule(f"S{len(side) + 1}", said, person)
             else:  # more would push the rules out of every agent's context, and then no mail leaves at all
                 self.log("answer_not_kept", person=person, question=question)
-                self.ex.a._tell(f"answer-not-kept:{person}:{name}", f"No room is left for this answer of {person}, so I do not follow it: {reply}"[:600])
+                self.ex.a._tell(f"answer-not-kept:{person}:{name}", f"This answer of {person} is too long to keep as a rule, so I do not follow it: {reply}"[:600])
         self.ex.add_event(f"side:{person}:{name}", "owner_side_reply", None, {"person": person, "question": question, "body": reply})
         self.wake.set()
 
@@ -809,8 +820,10 @@ class Session:
             ex.a._queue(f"policy:{p['id']}", "apply_policy", {"min_price_cents": int(cents), "min_free_company_size": int(size)})
             if unclear:
                 self.log("owner_price_unknown", change=p)
-                ex.a._tell(f"change-unclear:{p['id']}", "Your change names an amount that I could not match to one price, so I did not change a "
-                                                        f"price for it. Which product and which price is it? You wrote: {text or j(p)}"[:600])
+                done = "; ".join(f"{pid} {x} is now {n:g}" for pid, prices in applied.items() for x, n in prices.items())
+                ex.a._tell(f"change-unclear:{p['id']}", f"{f'Live from now on: {done}. ' if done else ''}Your change {'also ' if done else ''}names an amount that I "
+                           "could not match to one price, so I did not change a price for that one. Which product and which price is it? "
+                           f"You wrote: {text or j(p)}"[:600])
             else:
                 ex.a._tell(f"change-told:{p['id']}", f"Your change is live from now on: {text or j(p)}"[:600])
             s.set_meta(f"changed:{p['id']}", True)
@@ -880,13 +893,18 @@ class Session:
         out, unclear = [], False
         for sentence in re.split(r"(?<=[.!?;])\s|\n", text):
             start = 0
+            unclear |= bool(OTHER_MONEY.search(sentence))
             for m in AMOUNT.finditer(sentence):
                 before, after = sentence[start:m.start()], sentence[m.end():]
+                if CHARGE.search(before) and (what := CHARGE_FOR.match(after)):  # here the price is named after the amount
+                    before, charged = before + what[0], True
+                else:
+                    charged = False
                 if NOT_A_PRICE.match(after) or NOT_A_PRICE_BEFORE.search(before):
                     unclear = True
                 elif OLD_PRICE.search(before) or THRESHOLD.search(before) and not RAISED_TO.search(before):
                     continue
-                elif NEW_PRICE.search(before):
+                elif charged or NEW_PRICE.search(before):
                     out.append((before, float((m["a"] or m["b"]).replace(",", "")) * (1000 if m["ak"] or m["bk"] else 1)))
                     start = m.end()
                 else:

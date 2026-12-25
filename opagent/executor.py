@@ -327,7 +327,14 @@ class Executor:
         return self._about_product(e)
 
     def on_pilot_status(self, e: dict) -> str:
-        return self._about_product(e)
+        """News of an order comes in the middle of a talk that may be about another product by now, so that one is put back."""
+        now = "SELECT product FROM prospects WHERE id=?"
+        before = self.s.row(now, e["prospect_id"])["product"]
+        try:
+            return self._about_product(e)
+        finally:
+            if before:
+                self.s.run("UPDATE prospects SET product=? WHERE id=?", before, e["prospect_id"])
 
     def _about_product(self, e: dict) -> str:
         """With two orders the prospect's product is the last one named, so the event says which one it is about."""

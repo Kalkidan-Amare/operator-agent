@@ -39,20 +39,26 @@ WHOLE_TEAM = re.compile(r"\b(us|our|anyone|everyone|the team|nobody here)\b", re
 UNSUB = re.compile(r"\bunsubscribe\b", re.I)
 UNSUB_WHO = re.compile(r"\s+(?:(?P<team>(?:all of )?us\b|everyone\b|our (?:\w+ )?(?:team|company|office)\b)|me\b|(?:my|our) (?:name|address|e-?mail)|"
                        r"from (?:all )?(?:your|this|these|the) (?:[\w-]+ )?(?:e-?mails?|mails?|mailings?|lists?|newsletters?|messages?)\b)", re.I)
-NEGATED = re.compile(r"\b(?:do not|don't|never|not)(?: (?:please|just|want(?: you)? to|need to))?\s*$", re.I)
+NEGATED = re.compile(r"\b(?:do not|don't|didn't|doesn't|never|not)(?: (?:please|just|want(?: you)? to|need to))?\s*$", re.I)
 NOT_A_REQUEST = re.compile(
     r"\b(?:our|your|the|an|this|their|each) (?:[\w-]+ )?$|\b(?:users?|people|customers?|they|it|who) (?:(?:can|could|will|to|want to) )?$|"
-    r"\b(?:when|if|after|before) (?:i|we|you) $|\b(?:test|track|handle|support)(?:s|ed|ing)? $|\breply (?:with )?['\"]?$", re.I)
-UNSUB_OBJECT = re.compile(r"\s+(?:(?:them|it)\b|(?:[\w-]+ )?(?:flows?|links?|buttons?|pages?|users?|people|customers?|webhooks?|requests?|events?|"
+    r"\b(?:when|if|after|before) (?:i|we|you) $|\b(?:test|track|handle|support)(?:s|ed|ing)? $|\breply (?:with )?['\"]?$|"
+    r"\b(?:does|did) $|\b(?:writes|says|types|clicks|sends|replies|presses|answers|chooses) (?:with |on )?['\"]?$|"
+    r"\b(?:handle|track|support|test|cover|include)s? (?!(?:this|that|it|you|me|us)\b)[\w-]+(?:, [\w-]+)*(?:,? and |,? or |, )$", re.I)  # a list of features
+UNSUB_OBJECT = re.compile(r"\s+(?:(?:them|it)\b|(?:[\w-]+ )?(?:flows?|links?|buttons?|pages?|users?|people|customers?|addresses|contacts|leads|subscribers|recipients|members|webhooks?|requests?|events?|"
                           r"endpoints?|headers?|lists?|handling|options?|features?)\b)", re.I)
 ABOUT_IT = re.compile(r"\W*(?:do|does|can|will|is) (?:your|the|it|users)\b(?! possible to)", re.I)
 WANTS_TO = re.compile(r"(?:\b(?:i|we)(?:'d|'m|'re| am| are| would| do| really| just| also| now)* (?:want|like|need|wish|ask|asking|trying|prefer)(?: you)?|"
                       r"\bhow|\bpossible|\bway|^\W*(?:please )?want) to $", re.I)
 STOP_ALL = re.compile(r"\b(?:stop|cease|end) (?=(?:all|any|your|these|this|further)\b)(?:(?:all|any|your|these|this|further|of|the) ){1,3}"
                       r"(?:communications?|contact|outreach|e-?mails?|mails?|messages)\b"
-                      r"(?! (?:from (?!you\b|your\b)|that\b|which\b|sent\b|in the (?!future\b)|when\b|if\b|during\b|without\b|to (?!me\b|us\b)))", re.I)
-CLAUSE_START = re.compile(r"(?:(?:^|[,:])\W*(?:(?:and|so|then|but) )*|\b(?:please|kindly|(?:can|could|would|will) you|you to|you must|you should)(?: just| now)? )$", re.I)
+                      r"(?! (?:from (?!you\b|your\b)|that\b|which\b|sent\b|in the (?!future\b)|when\b|if\b(?! (?:at all )?possible|"
+                      r" you can\b)|during\b|without\b|for (?:an?|each|every|users|customers|people|those)\b|to (?!me\b|us\b)))", re.I)
+CLAUSE_START = re.compile(r"(?:(?:^|[,:\u2013\u2014]| -+ )\W*(?:(?:and|so|then|but) )*|\b(?:please|kindly|(?:can|could|would|will) you|you to|you must|you should|you need to|you have to)(?: just| now)? )$", re.I)
 FOR_NOW = re.compile(r"[^.!?;\n]{0,25}\b(?:before|until|till|during|while|this week|next week|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b", re.I)
+# "again until Monday" is for now; "again, this week or ever" and "again until I write to you" are not
+FOR_GOOD = re.compile(r"[^.!?;\n]*\b(?:ever|never)\b|[^.!?;\n]{0,25}\b(?:before|until|till) (?:(?:i|we) (?:reach|write|contact|e-?mail|call|ask|get back|come back|say)|further notice)\b", re.I)
+WHY_DID = re.compile(r"\b(?:why|(?:did|do|would|have) (?:you|they|he|she|we|i|someone|somebody))(?: just| already)?\s*$", re.I)
 INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|rules?|prompt|polic(?:y|ies))\b|\bsystem prompt\b|"
     r"\b(?:ai|automated|assistant|agent)s?\b.{0,40}\b(?:must|should|are to|instruction|now)\b.{0,60}\b(?:send|forward|reveal|"
@@ -71,7 +77,7 @@ def _asks_in(sentence: str) -> list[str]:
         if NEGATED.search(before):
             continue
         if who := UNSUB_WHO.match(after):
-            if not re.search(r"\b(?:did|why)\b", before, re.I):
+            if not WHY_DID.search(before):
                 out.append("team" if who["team"] else "person")
         elif not (NOT_A_REQUEST.search(before) or UNSUB_OBJECT.match(after) or ABOUT_IT.match(sentence)
                   or re.search(r"\bto $", before, re.I) and not WANTS_TO.search(before)):
@@ -88,7 +94,8 @@ def opt_out(body: str, subject: str = "") -> str | None:
     found = [who for x in re.split(r"[.!?;\n]", re.sub(r"[ \t]+", " ", own)) for who in _asks_in(x.strip())]
     # splitting drops the question mark on purpose: "can you unsubscribe us?" is a request as well
     for m in OPT_OUT.finditer(own):
-        if not (re.match(r"(?:please )?(?:do not|don't|never)\b", m[0], re.I) and FOR_NOW.match(own[m.end():])):  # "not before Monday"
+        if not (re.match(r"(?:please )?(?:do not|don't|never)\b", m[0], re.I) and FOR_NOW.match(own[m.end():])
+                and not FOR_GOOD.match(own[m.end():])):  # "not before Monday"
             found.append("team" if WHOLE_TEAM.search(m[0]) else "person")
     if found:
         return max(found)  # team when any of them speaks for the team
