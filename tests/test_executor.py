@@ -58,7 +58,10 @@ def test_the_same_event_twice_is_one_event(tmp_path):
 
 
 @pytest.mark.parametrize("body, who", [
-    ("Please stop emailing me.", "person"), ("Unsubscribe", "person"), ("Leave us alone.", "team"),
+    ("Please stop emailing me.", "person"), ("Stop writing to me.", "person"), ("Stop contacting us", "team"),
+    ("Please stop sending emails.", "person"), ("Stop writing to our team.", "team"), ("Stop emailing, please.", "person"),
+    ("We want to stop writing reports by hand.", None), ("Can it stop sending invoices twice?", None),
+    ("We should stop writing to Notion.", None), ("Unsubscribe", "person"), ("Leave us alone.", "team"),
     ("Take me off your list", "person"), ("Do not contact us again", "team"), ("I don't want to hear from you.", "person"),
     ("We want the report to stop sending twice.", None), ("Can we stop the pilot in week two?", None),
     ("Sounds good.\n> reply unsubscribe to stop", None), ("Our old tool keeps emailing customers.", None)])
@@ -170,11 +173,17 @@ def test_an_order_that_is_not_accepted_is_not_a_pilot(tmp_path):
 
 def test_switch_stops_after_the_thought_and_only_the_owner_resumes(tmp_path):
     ex = build(tmp_path, {"reply": [say(mail()), say(mail())]})
-    ex.models.hook = lambda kind: ex.stop("dawit-bekele", "wrong tone")
+    before = []  # what had left before the switch
+
+    def throw(kind):
+        before[:] = ex.service.seen()
+        ex.stop("dawit-bekele", "wrong tone")
+    ex.models.hook = throw
     talk(ex)
     ex.drain()
     ex.clock.move_to("2027-01-10T09:00:00Z")
-    assert ex.heartbeat() == 0 and ex.service.seen() == []
+    assert ex.heartbeat() == 0 and ex.service.seen() == before
+    assert ex.service.seen("send_message") == [] and ex.models.calls
     with pytest.raises(Refused):
         ex.resume("dawit-bekele")
     ex.models.hook = None

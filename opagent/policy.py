@@ -20,7 +20,9 @@ CLOSED = ("declined", "opted_out", "disqualified", "silent")
 OPT_OUT = re.compile(
     r"\bunsubscribe\b|\b(?:leave|let) (?:me|us) (?:alone|be)\b|\b(?:take|remove|delete) (?:me|us|my (?:name|address|e-?mail)|"
     r"our (?:name|address|e-?mail)s?)\b.{0,30}\b(?:list|off|from|database|records)\b|"
-    r"\b(?:stop|quit|cease) (?:e-?mailing|writing|contacting|messaging|sending)\b(?! (?:to )?(?!me\b|us\b|this\b|these\b|here\b)[A-Z])|"
+    r"\b(?:stop|quit|cease) (?:e-?mailing|writing|contacting|messaging|sending)\b"
+    r"(?! (?!(?:to )?(?:me|us|this|these|here|anyone|everyone|e-?mails?|mails?|messages?)\b|to (?:my|our)\b|"
+    r"(?:please|now|immediately|at once)\b)[a-z])(?: (?:to )?(?:us|our|anyone|everyone)\b)?|"
     r"\b(?:do not|don't|never|please don't) (?:e-?mail|write|contact|message)(?: to)? (?:me|us|anyone|this)\b|"
     r"\bno (?:more|further) (?:e-?mails?|messages|mails?|contact)\b|\bdo not want to (?:hear|be contacted)\b|"
     r"\bdon't want to (?:hear|be contacted)\b", re.I)
