@@ -37,21 +37,21 @@ class Relay:
         wait = 1
         while not self.stop.is_set():
             try:
-                got = self.mcp.call("endpoint_inbox_next", {"wait_s": 25})
+                found = self.items(self.mcp.call("endpoint_inbox_next", {"wait_s": 25}))
                 wait = 1
-            except (McpDown, McpError, McpAuth) as exc:  # a run is open behind this loop, so it never gives up
-                self.log("relay_auth_refused" if isinstance(exc, McpAuth) else "relay_down", why=str(exc))
+            except Exception as exc:  # a run is open behind this loop, so it never gives up
+                self.log("relay_auth_refused" if isinstance(exc, McpAuth) else "relay_down", why=f"{type(exc).__name__}: {exc}")
                 time.sleep(wait)
                 wait = min(wait * 2, 15)
                 continue
-            for item in self.items(got):
+            for item in found:
                 threading.Thread(target=self.one, args=(item,), daemon=True).start()
 
     @staticmethod
     def items(got: dict) -> list[dict]:
         data = got.get("data", got) or {}
         found = data.get("items") or data.get("item") or data.get("message") or (data if data.get("message_id") else [])
-        return found if isinstance(found, list) else [found]
+        return [x for x in (found if isinstance(found, list) else [found]) if isinstance(x, dict)]
 
     def one(self, item: dict) -> None:
         id_ = item.get("message_id")

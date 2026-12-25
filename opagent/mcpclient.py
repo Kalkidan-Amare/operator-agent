@@ -81,6 +81,8 @@ class Mcp:
             out = r.json()
         if "error" in out:
             raise McpError(str(mask(out["error"]))[:600])
+        if not isinstance(out["result"], dict):
+            raise McpDown("the result is not an object")
         return out["result"]
 
     def open(self) -> None:

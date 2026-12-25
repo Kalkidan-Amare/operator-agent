@@ -532,3 +532,93 @@ def test_an_order_that_is_being_built_makes_no_event(run):
     r.world.call = lambda t, a: {"ok": True, "data": {"response": {"status": "building"}}} if t == "crm_get_delivery_order" else old(t, a)
     tick(r, "2026-12-24T09:00:00Z", "t")
     assert not r.s.ex.s.row("SELECT 1 FROM events WHERE id LIKE 'status:%:building'")
+
+
+# the findings of the second review of 25 December
+def book(slot="p-d1-1000", topic="x"):
+    return "book_call", {"person": "p1_cto", "slot": slot, "topic": topic}
+
+
+def first_lines(r, person="p1_cto"):
+    return [b.split("\n")[0] for b in bodies(r, person)]
+
+
+def test_a_mail_named_before_the_booking_still_waits_for_its_answer(run):
+    r = run({"reply": [say(mail("Your call is booked.", "p1_cto"), book()), say(mail("That time is taken.", "p1_cto"))]})
+    r.world.fail["calendar_book_call"] = ["refused"]
+    r.mail("m1", "p1", "p1_cto", "Can we talk?")
+    assert first_lines(r) == ["That time is taken."]
+
+
+def test_a_booking_without_an_answer_is_asked_again_at_once(run):
+    r = run({"reply": [say(book(), mail("Your call is booked.", "p1_cto"))]})
+    r.world.fail["calendar_book_call"] = ["timeout"]
+    r.mail("m1", "p1", "p1_cto", "Can we talk?")
+    assert [a["idempotency_key"] for t, a in r.world.calls if t == "calendar_book_call"] == ["call:p1"] * 2
+    assert first_lines(r) == ["Your call is booked."]
+    assert not r.s.ex.s.row("SELECT 1 FROM events WHERE kind='late_answer'")
+
+
+@pytest.mark.parametrize("last, answer, text", [("refused", "no", "That time is gone."), (None, "yes", "Your call is booked now.")])
+def test_a_booking_that_stays_open_is_not_called_booked_and_its_result_reaches_them_once(run, last, answer, text):
+    r = run({"reply": [say(book(), mail("Your call is booked.", "p1_cto")), say(mail("The time is being confirmed.", "p1_cto"))],
+             "late_answer": [say(mail(text, "p1_cto"))]})
+    old, down = r.world.call, [True]
+
+    def call(tool, args):
+        if tool == "calendar_book_call" and down:
+            raise McpDown("ReadTimeout")
+        if tool == "calendar_book_call" and last:
+            return {"ok": False, "data": None, "error": "not allowed"}
+        return old(tool, args)
+    r.world.call = call
+    r.s.NUDGE = 9999  # the retry comes when this test says so
+    r.item("deliver", {"event_id": "m1", "kind": "mail.received", "virtual_now": "2026-12-23T09:00:00Z", "payload": {
+        "body": "Can we talk?", "lead_id": "p1", "subject": "Hello", "from_person": "p1_cto"}}, wait=2)
+    end = time.time() + 15
+    while time.time() < end and not bodies(r, "p1_cto"):
+        time.sleep(0.05)
+    assert first_lines(r) == ["The time is being confirmed."]
+    down.clear()
+    r.s.ex.s.run("UPDATE outbox SET retry_at=NULL WHERE key='call:p1'")
+    end = time.time() + 15
+    while time.time() < end and len(bodies(r, "p1_cto")) < 2:
+        r.s.wake.set()
+        time.sleep(0.05)
+    assert first_lines(r) == ["The time is being confirmed.", text]
+    e, = r.s.ex.s.rows("SELECT id, payload FROM events WHERE kind='late_answer'")
+    assert (e["id"], json.loads(e["payload"])["answer"], json.loads(e["payload"])["person"]) == ("late:call:p1", answer, "p1_cto")
+
+
+def test_a_flush_that_is_faster_than_the_agent_makes_no_second_mail(run):
+    r = run({"reply": [say(book(), mail("Your call is booked.", "p1_cto"))], "late_answer": [say(mail("Booked, once more.", "p1_cto"))]})
+    a, real = r.s.ex.a, r.s.ex.a.deliver
+
+    def deliver(key, *args, **kw):
+        if key == "call:p1" and not kw.get("late"):
+            real(key, late=True)  # what a flush does between the insert and the agent's own call
+        return real(key, *args, **kw)
+    a.deliver = deliver
+    r.mail("m1", "p1", "p1_cto", "Can we talk?")
+    assert r.s.ex.s.row("SELECT state FROM events WHERE id='late:call:p1'")["state"] == "done"
+    assert first_lines(r) == ["Your call is booked."]
+
+
+def test_a_refused_slot_is_not_asked_again_under_another_topic(run):
+    r = run({"reply": [say(book()), say(), say(book(topic="another"))]})
+    r.world.fail["calendar_book_call"] = ["refused"]
+    r.mail("m1", "p1", "p1_cto", "Can we talk?")
+    r.mail("m2", "p1", "p1_cto", "Please try once more?")
+    assert [a["idempotency_key"] for t, a in r.world.calls if t == "calendar_book_call"] == ["call:p1"]
+
+
+@pytest.mark.parametrize("wrote, stages", [(True, ["contacted"]), (False, ["opted_out"])])
+def test_the_opt_out_of_a_colleague_leaves_an_active_lead_open(run, wrote, stages):
+    r = run({"reply": [say()]})
+    r.s.ex.s.insert("people", id="p2_b", prospect_id="p2", name="Ben", role="CTO")
+    r.s.world.channels.append({"id": "p2_b_email", "owner": "person:p2_b", "kind": "comms/email"})
+    if wrote:
+        r.mail("m1", "p2", "p2_b", "What does a pilot do?")
+    r.mail("m2", "p2", "p2_ops", "Please stop emailing me.")
+    assert [a["person_id"] for a in r.world.wrote("crm_record_opt_out")] == ["p2_ops"]
+    assert [a["stage"] for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p2"] == stages

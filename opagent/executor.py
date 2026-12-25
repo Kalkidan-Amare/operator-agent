@@ -10,7 +10,7 @@ import json
 import re
 from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
-from .actions import DONE_ORDERS, Actions, AuthFailed, Refused, ServiceDown, Step, Stopped
+from .actions import DONE_ORDERS, OPEN, Actions, AuthFailed, Refused, ServiceDown, Step, Stopped
 from .clock import Clock, days_between, plus
 from .context import Context, ContextError
 from .memory import Memory
@@ -20,7 +20,7 @@ from .registry import Registry
 from .store import Store, j
 from .truth import checker_messages
 
-FIRST = ("owner_message", "owner_decision", "reply", "pilot_agreed", "pilot_status")  # served in this order, then the rest
+FIRST = ("owner_message", "owner_decision", "reply", "late_answer", "pilot_agreed", "pilot_status")  # served in this order, then the rest
 GATES = ("book_call", "pass_to_pilot", "order_pilot", "offer_discount")  # a mail in the same answer was written as if these had worked
 CHECKS = ('needs_approval {"type","tools":[]}, max_unanswered {"type","value"}, min_gap_days {"type","value"}, '
           'blocked {"type","names":[]}, spend_per_day {"type","usd"}, forbidden_words {"type","words":[]}')
@@ -249,6 +249,8 @@ class Executor:
             actions = [x for x in answer.get("actions") or [] if isinstance(x, dict)]
             answer = {"thought": str(answer.get("thought", "")), "done": answer.get("done") is not False,
                       "actions": [{"tool": str(x.get("tool")), "args": x["args"] if isinstance(x.get("args"), dict) else {}} for x in actions][:8]}
+            if any(x["tool"] in GATES for x in answer["actions"]):  # the mail tells what happened, so it goes last
+                answer["actions"].sort(key=lambda x: x["tool"] == "send_message")
         except (ValueError, TypeError):
             answer = {"thought": "(the answer was not valid JSON)", "done": False, "actions": []}
         self._trace(run_id=run_id, event_id=e["id"], trigger=e["kind"], agent=f"{agent['id']}", prospect_id=e["prospect_id"],
@@ -268,6 +270,8 @@ class Executor:
             try:
                 if x["tool"] == "send_message" and (no := [r["tool"] for r in cp["results"] if r["refused"] and r["tool"] in GATES]):
                     raise Refused(f"not sent, because {no[0]} was refused. Write the mail again without it")
+                if x["tool"] == "send_message" and (no := [r["tool"] for r in cp["results"] if r["text"] == OPEN]):
+                    raise Refused(f"not sent, because {no[0]} has no answer yet. Write the mail again: it is being confirmed, not done")
                 text, refused = self.a.act(st, x["tool"], dict(x["args"])), False
             except Refused as exc:
                 text, refused = f"refused: {exc}", True
@@ -366,7 +370,7 @@ class Executor:
         self._trace(event_id=e["id"], trigger=e["kind"], agent="owner", prospect_id=row["prospect_id"], step="decision",
                     action=row["key"], outcome=state, why=p.get("note", ""))
         if state == "approved":
-            self.a.deliver(row["key"])
+            self.a.deliver(row["key"], late=True)
         tell = row["tool"] == "offer_discount" or state == "refused" and row["tool"] in ("order_pilot", "send_message", "propose_template")
         if state in ("approved", "refused") and tell:
             of = self.s.row("SELECT payload FROM events WHERE id=?", row["event_id"])
@@ -375,6 +379,11 @@ class Executor:
             self.s.run("UPDATE events SET prospect_id=?, payload=? WHERE id=?", row["prospect_id"], j(p | answer), e["id"])
             return self.run(self.s.row("SELECT * FROM events WHERE id=?", e["id"]), row["agent"])
         return "done"
+
+    def on_late_answer(self, e: dict) -> str:
+        """The agent that asked for it writes to the person."""
+        key = e["id"].removeprefix("late:")
+        return self.run(e, self.s.row("SELECT agent FROM outbox WHERE key=?", key)["agent"])
 
     # time
     def heartbeat(self) -> int:

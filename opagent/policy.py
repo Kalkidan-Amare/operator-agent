@@ -14,7 +14,7 @@ from .store import Store
 from .truth import check_message
 
 TIERS = ("act", "act_and_tell", "wait", "never")
-ANSWERS = ("reply", "owner_decision", "discount_decided", "pilot_status", "pilot_agreed", "promise_due")  # something we owe the person
+ANSWERS = ("reply", "owner_decision", "discount_decided", "late_answer", "pilot_status", "pilot_agreed", "promise_due")  # something we owe the person
 CLOSED = ("declined", "opted_out", "disqualified", "silent")
 
 OPT_OUT = re.compile(

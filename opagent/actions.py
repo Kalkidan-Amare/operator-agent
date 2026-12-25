@@ -65,6 +65,8 @@ class Tool:
     confirmed: Callable | None = None          # (row, args, result) -> None, in the transaction that confirms
 
 
+OPEN = ("no answer from the service yet. Do it no second time and do not tell them that it is done: say that it is being confirmed. "
+        "They hear the result as soon as it is known")
 AGAIN = ("book_call", "order_pilot")  # after a service's no, other args are a new request. The same args are not
 DONE_ORDERS = ("live", "released", "completed", "done", "failed", "cancelled", "rejected")
 
@@ -161,18 +163,29 @@ class Actions:
                               versions=st.versions, event_id=st.event["id"])
                 if tier == "wait":
                     self._ask_approval(key, name, args, st, why)
+        if old and old["state"] not in ("intent", "sending"):
+            self._read(key)
         self._raise_no(name, key)
         if old and old["state"] not in ("intent", "sending"):
             return f"already {old['state']}: {key}. Do not do it again."
         if tier == "wait":
             return "waits for the owner. Do not tell the prospect it is approved."
-        state = self.deliver(key)
+        gate = name in ("book_call", "order_pilot", "offer_discount")  # what the agent writes next depends on the answer
+        state = self.deliver(key, again=gate)
+        if state != "sending":
+            self._read(key)
         self._raise_no(name, key)
+        if gate and state == "sending":
+            return OPEN
         if state == "confirmed" and tier == "act_and_tell":
             self._tell(f"told:{key}", f"{st.agent['id']} did {name} for {st.prospect or 'the business'}: {j(args)[:400]}", st)
         if state == "confirmed" and (note := json.loads(self.s.row("SELECT result FROM outbox WHERE key=?", key)["result"] or "{}").get("note")):
             return str(note)
         return {"confirmed": "done", "sending": "accepted by our outbox, it goes out when the service is back"}.get(state, state)
+
+    def _read(self, key: str) -> None:
+        """The agent reads the result now, so an event that would tell it again (a flush was faster) is closed."""
+        self.s.run("UPDATE events SET state='done' WHERE id=? AND state='new'", f"late:{key}")
 
     def _again(self, name: str, key: str, args: dict) -> tuple[str, dict]:
         """The row this request belongs to. A refused booking or order may be asked for again with other args, under key~2, ~3."""
@@ -184,7 +197,7 @@ class Actions:
             return key, args
         if rows[-1]["state"] != "refused" or not rows[-1]["result"]:  # it lives, or the owner said no, which has no result
             return rows[-1]["key"], args
-        plain = lambda a: {k: v for k, v in a.items() if k != "order_id"}
+        plain = lambda a: {k: v for k, v in a.items() if (k in ("slot", "person") if name == "book_call" else k != "order_id")}
         same = next((r["key"] for r in rows if plain(json.loads(r["args"])) == plain(json.loads(j(args)))), None)
         if same:
             return same, args
@@ -218,7 +231,7 @@ class Actions:
     def _queue(self, key: str, tool: str, args: dict, st: Step | None = None) -> None:
         """A message to the owner. It leaves at the next flush, outside any open transaction."""
         self.s.insert("outbox", _ignore=True, key=key, tool=tool, agent=st.agent["id"] if st else "code",
-                      prospect_id=st.prospect if st else None, args=j(args), state="intent", tier="act", at=self.now(),
+                      prospect_id=st.prospect if st else args.get("prospect"), args=j(args), state="intent", tier="act", at=self.now(),
                       event_id=st.event["id"] if st else None)
 
     # the outbox
@@ -228,18 +241,20 @@ class Actions:
         if self.s.row("SELECT 1 FROM events WHERE kind='owner_message' AND state IN ('new','running')"):
             raise Stopped("an owner change comes first")
 
-    def deliver(self, key: str, wait_s: float = 120) -> str:
-        """One thread at a time for each row: a flush must not send what a worker is sending right now."""
+    def deliver(self, key: str, wait_s: float = 120, again: bool = False, late: bool = False) -> str:
+        """One thread at a time for each row: a flush must not send what a worker is sending right now.
+        again: with no clear answer, ask once more at once. late: no agent waits for the result, so it becomes an event."""
         with self._sending_lock:
             lock = self._sending.setdefault(key, threading.RLock())
         if not lock.acquire(timeout=wait_s):
             return "sending"
         try:
-            return self._deliver(key)
+            state = self._deliver(key, late)
+            return self._deliver(key, late) if again and state == "sending" else state
         finally:
             lock.release()
 
-    def _deliver(self, key: str) -> str:
+    def _deliver(self, key: str, late: bool = False) -> str:
         row = self.s.row("SELECT * FROM outbox WHERE key=?", key)
         if row["state"] not in ("intent", "sending"):
             return row["state"]
@@ -276,17 +291,33 @@ class Actions:
                        j({"why": str(exc)[:200]}), key)
             return "sending"
         except Refused as exc:
-            return self._refused(row, exc)
+            return self._refused(row, exc, late)
         try:
             with self.s.tx():
                 if tool and tool.confirmed:
                     tool.confirmed(row, args, found)
+                if late and row["tool"] != "order_pilot":  # an accepted order has its own event
+                    self._late(row, "yes", str(found.get("note") or ""))
                 return self._end(key, "confirmed", found)
         except Refused as exc:  # it answered, but the answer is not a yes
-            return self._refused(row, exc)
+            return self._refused(row, exc, late)
 
-    def _refused(self, row: dict, exc: Exception) -> str:
+    def _late(self, row: dict, answer: str, detail: str) -> None:
+        """The prospect was told that it is being confirmed, or was told nothing. Now they hear the result."""
+        if row["tool"] not in ("book_call", "order_pilot", "offer_discount") or detail.startswith("it waits"):
+            return
+        of = self.s.row("SELECT payload FROM events WHERE id=?", row["event_id"])
+        args = json.loads(row["args"])
+        person = args.get("person") or (json.loads(of["payload"] or "{}").get("person") if of else None)
+        todo = ("Tell the person in one short mail. " + ("It is done, so do not ask for it again." if answer == "yes" else
+                "It did not work. Offer what is still possible, and do not say that it is done."))
+        self.add_event(f"late:{row['key']}", "late_answer", row["prospect_id"], {
+            "person": person, "about": row["tool"], "answer": answer, "detail": detail[:300], "details": row["args"][:800], "what_to_do": todo})
+
+    def _refused(self, row: dict, exc: Exception, late: bool = False) -> str:
         with self.s.tx():
+            if late:
+                self._late(row, "no", str(exc))
             if row["tool"] != "tell_owner":
                 self._tell(f"refused:{row['key']}", f"{row['tool']} for {row['prospect_id']} was refused by the service: {str(exc)[:200]}")
             return self._end(row["key"], "refused", {"why": str(exc)[:200]})
@@ -297,7 +328,7 @@ class Actions:
         for r in self.s.rows("SELECT key FROM outbox WHERE state IN ('intent','sending') AND (retry_at IS NULL OR retry_at<=?) "
                              "ORDER BY tool NOT IN ('request_approval','tell_owner','report'), at, rowid", self.now()):
             try:
-                n += self.deliver(r["key"], wait_s=0) == "confirmed"
+                n += self.deliver(r["key"], wait_s=0, late=True) == "confirmed"
             except Stopped:
                 continue
         return n
@@ -438,7 +469,9 @@ class Actions:
                         self.s.run("UPDATE approvals SET state='void' WHERE key=? AND state='waiting'", r["key"])
             left = self.s.row("SELECT COUNT(*) n FROM people WHERE prospect_id=? AND opted_out_at IS NULL", prospect_id)["n"]
             contact = json.loads(self.s.row("SELECT data FROM prospects WHERE id=?", prospect_id)["data"]).get("contact")
-            if not left or not contact or contact in people:
+            talks = self.s.row("SELECT 1 FROM people p JOIN messages m ON m.person_id=p.id AND m.direction='in' WHERE p.prospect_id=? "
+                               "AND p.opted_out_at IS NULL", prospect_id)  # a colleague of theirs is still in talks with us
+            if not left or contact in people or not contact and not talks:
                 self.stage(prospect_id, "opted_out", "asked to be left alone")
                 self.s.run("UPDATE prospects SET next_follow_up=NULL WHERE id=?", prospect_id)
 

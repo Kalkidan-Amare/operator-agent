@@ -80,7 +80,10 @@ def test_secrets_do_not_reach_the_log(tmp_path):
 
 
 @pytest.mark.parametrize("status, kind, body", [(200, "text/html", "<html>"), (200, "application/json", "[]"), (200, "application/json", '{"id": 1}'),
-                                                (200, "text/event-stream", "data: half {"), (401, "application/json", "{}")])
+                                                (200, "text/event-stream", "data: half {"),
+                                                (200, "application/json", '{"id": 1, "result": null}'), (200, "application/json", '{"id": 1, "result": "x"}'),
+                                                (200, "text/event-stream", 'data: ["x"]'),
+                                                (200, "application/json", '{"id": 1, "result": {"structuredContent": {"data": "x"}}}'), (401, "application/json", "{}")])
 def test_one_bad_answer_does_not_end_the_loop(tmp_path, monkeypatch, status, kind, body):
     r, n = relay(tmp_path, lambda item: {}), []
     monkeypatch.setattr("opagent.relay.time.sleep", lambda s: None)
