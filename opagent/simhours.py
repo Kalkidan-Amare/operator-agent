@@ -188,7 +188,15 @@ class World:
 MONEY = re.compile(r"(?P<label>[A-Za-z][A-Za-z \-]*?):?\s*\$(?P<n>\d[\d,]*(?:\.\d+)?)(?:\s*/\s*(?P<unit>[a-z]+))?")
 
 
-THRESHOLD = re.compile(r"\b(?:above|over|below|under|least|most|than|from|to|exceed\w*|was|worth|budgets?|of)\s*$", re.I)  # "deals above $50,000"
+# an amount in the owner's words, and what the words around it make of it
+N = r"\d{1,3}(?:,\d{3})+(?:\.\d+)?|\d+(?:\.\d+)?"
+AMOUNT = re.compile(rf"(?:\$|\bUSD)\s?(?P<a>{N})(?P<ak>\s?k\b)?|\b(?P<b>{N})(?P<bk>\s?k)?\s?(?:USD|dollars)\b", re.I)
+NOT_A_PRICE = re.compile(r"\s*(?:(?:USD|dollars)\s+)?(?:(?!no\b|and\b|with|or\b|instead\b)[a-z-]+\s+)?(?:off|credits?|fees?|discounts?|refunds?|rebates?|deposits?)\b", re.I)
+NOT_A_PRICE_BEFORE = re.compile(r"\b(?:credit|fee|discount|refund|rebate|deposit)s?(?: (?:of|is|to|at|now))*\s*$", re.I)
+OLD_PRICE = re.compile(r"(?:\b(?:from|was|previously|formerly|instead of|rather than|not)|\b(?:old|previous|former)\b[^$]{0,25})\s*$", re.I)
+RAISED_TO = re.compile(r"\b(?:goes|go|going|raised?|raises|increased?|increases|moves?|moved) up to\s*$", re.I)
+THRESHOLD = re.compile(r"\b(?:above|over|below|under|least|most|than|exceed\w*|worth|budgets?(?: of)?|up to)\s*$", re.I)  # "deals above $50,000"
+NEW_PRICE = re.compile(r"(?:\b(?:is|are|now|to|of|at|costs?|be|pilot|plan|add-on|price)|[=:])\s*$", re.I)
 OWNER_SIDE = re.compile(r"\b(?:owner|ops|operations|financ\w*)\b", re.I)
 
 
@@ -196,6 +204,33 @@ def names(product: dict, text: str) -> bool:
     """Does the text name this product, by its id or its name?"""
     words = [product["id"].replace("-", "[- _]"), re.escape(product["name"])]
     return bool(re.search(rf"(?<!\w)(?:{'|'.join(words)})(?!\w)", text, re.I))
+
+
+def names_in_list(product: dict, text: str, products: int) -> bool:
+    """"products A and B", or "both products" when we sell exactly two."""
+    if products == 2 and re.search(r"\bboth(?: (?:the )?(?:products|pilots)\b| of them\b|\s*(?:[.,!\n]|$))", text, re.I):
+        return True
+    last = {product["id"].split("-")[-1].lower(), product["name"].split()[-1].lower()}  # product-b, Weekly Report
+    for m in re.finditer(r"\b(?:products|both)\s+(\w+(?:(?:\s*(?:,|&|\+)\s*|\s+)(?:(?:and|plus)\s+)?(?:product\s+)?\w+)*)", text, re.I):
+        for x in re.finditer(r"(?:^|,|&|\+|\band\b|\bplus\b)\s*(?:and\s+|plus\s+)?(?:product\s+)?(\w+)(?=(\s+\w+)?)", m[1], re.I):
+            article = x[1] == "a" and x[2] and x[2].split()[0].lower() not in ("and", "plus")  # "products B and a demo"
+            if x[1].lower() in last and not article:
+                return True
+    return False
+
+
+def last_price_id(text: str) -> str:
+    """The price that is named last before an amount: "The pilot stays, the plan is now $19,000" is about the plan."""
+    found = [m[0].lower() for m in re.finditer(r"\b(?:pilot )?add-on\b|\bpilot\b|\bplan\b", text, re.I)]
+    return price_id(found[-1]) if found else "price"
+
+
+def whole(reply: str, limit: int = 600) -> str:
+    """At most `limit` characters that end with a full sentence: half a rule can say the opposite of the rule."""
+    if len(reply) <= limit:
+        return reply
+    ends = [m.end() for m in re.finditer(r"[.!?](?=\s)", reply[:limit + 1])]
+    return reply[:ends[-1]] if ends else reply[:limit].rsplit(" ", 1)[0]
 
 
 def price_id(label: str) -> str:
@@ -344,14 +379,20 @@ def adapt_tools(ex: Executor) -> None:
     """The same tools with what this world also needs: a product, a start week, and a discount that the CRM decides."""
     a, t = ex.a, ex.a.tools
 
+    def their_mail(st) -> dict | None:
+        """The mail behind this event. A later one may be about something else."""
+        return ex.s.row("SELECT subject, body FROM messages WHERE id=? AND prospect_id=? AND direction='in'", st.payload.get("mail_id") or "", st.prospect) \
+            or ex.s.row("SELECT subject, body FROM messages WHERE prospect_id=? AND direction='in' ORDER BY at DESC, rowid DESC LIMIT 1", st.prospect)
+
     def second(st, id_):
         """A thank-you mail once led to an order of another product. A second one needs their own words."""
         rows = ex.s.rows("SELECT args FROM outbox WHERE tool='order_pilot' AND prospect_id=? AND state NOT IN ('refused','void')", st.prospect)
         if not id_ or all(json.loads(r["args"]).get("sold_product") == id_ for r in rows):
             return
-        last = ex.s.row("SELECT subject, body FROM messages WHERE prospect_id=? AND direction='in' ORDER BY at DESC, rowid DESC LIMIT 1", st.prospect)
-        if not last or not names(a._product(id_), f"{last['subject']}\n{last['body']}"):
-            raise Refused(f"they have an order of another product and their last mail does not name {id_}")
+        theirs, product = their_mail(st), a._product(id_)
+        said = f"{theirs['subject'] or ''}\n{theirs['body']}" if theirs else ""
+        if not names(product, said) and not names_in_list(product, said, len(ex.r.ids("product"))):
+            raise Refused(f"they have an order of another product and their mail does not name {id_}")
 
     def choose(st, args, needed=True):
         id_ = args.pop("product", None)
@@ -374,12 +415,13 @@ def adapt_tools(ex: Executor) -> None:
     old_order = t["order_pilot"]
 
     def pre_order(st, args):
+        if st.payload.get("product"):
+            args.setdefault("product", st.payload["product"])
         choose(st, args, needed=False)
         args.setdefault("kind", "new_product")
         args["start_week"] = week(args["start_week"])
         args = old_order.prepare(st, args)
-        theirs = ex.s.row("SELECT body FROM messages WHERE prospect_id=? AND direction='in' ORDER BY at DESC, rowid DESC LIMIT 1", st.prospect)
-        if theirs:  # the builders get the customer's own words, not a model's retelling
+        if theirs := their_mail(st):  # the builders get the customer's own words, not a model's retelling
             args["request_text"] = theirs["body"][:2000]
         ids = [x["id"] for x in a._product(args["sold_product"])["offer"]["prices"]]
         said = str(args.get("price") or ("pilot" if "pilot" in ids else ids[0]))
@@ -436,7 +478,9 @@ def adapt_tools(ex: Executor) -> None:
     old_message = t["send_message"].prepare
 
     def pre_message(st, args):
-        if st.event["kind"] == "pilot_agreed" and ex.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot' AND state NOT IN ('refused','void') AND key LIKE ?", f"pilot:{st.prospect}:%"):
+        living = ex.s.rows("SELECT event_id, args FROM outbox WHERE tool='order_pilot' AND state NOT IN ('refused','void') AND prospect_id=?", st.prospect)
+        if st.event["kind"] == "pilot_agreed" and any(r["event_id"] == st.event["id"] or json.loads(r["args"]).get("sold_product") == a._prospect(st)["product"]
+                                                      for r in living):  # an order of another product does not hold back a no to this one
             raise Refused("the order is placed and its confirmation goes out in the next step, so send nothing here")
         if re.search(r"\bowner\b[^.]{0,30}\bconfirm", str(args.get("body")), re.I):
             raise Refused("the owner does not confirm an order at list price: leave that sentence out")
@@ -585,11 +629,12 @@ class Session:
         """What the owner's people say holds at once, in their own words. A model may only add a check to it."""
         with self.lock, self.ex.r.changing():
             o = self.ex.r.owner()
-            if any(reply[:600] in r["text"] for r in o["rules"]):
+            kept = whole(reply)
+            if any(kept in r["text"] for r in o["rules"]):
                 return
             side = [r for r in o["rules"] if re.fullmatch(r"S\d+", r["id"])]
-            said = f"Said by {person}: {reply[:600]}"[:max(0, self.SIDE_CHARS - sum(len(r["text"]) + 6 for r in side))]
-            if len(said) > len(f"Said by {person}: ") + 40 or said.endswith(reply):
+            said = f"Said by {person}: {kept}"
+            if len(said) <= self.SIDE_CHARS - sum(len(r["text"]) + 6 for r in side):
                 self.add_rule(f"S{len(side) + 1}", said, person)
             else:  # more would push the rules out of every agent's context, and then no mail leaves at all
                 self.log("answer_not_kept", person=person, question=question)
@@ -751,21 +796,23 @@ class Session:
                 self.add_rule(f"C-{slug(p['id'])}", f"New, and it replaces older rules and prices that differ: {text}", by)
             ex.a.entries_changed()
             size = p.get("min_free_company_size", p.get("new_min_free_company_size"))
-            if size is None:
+            told = size is not None  # a zero takes the rule on size away
+            if not told:
                 m = re.search(r"(\d+)\+?\s*(?:or more\s*)?(?:people|employees|staff|person|engineers|seats)", text, re.I)
                 size = int(m[1]) if m else 0
-            else:
+            if size or told:
                 s.set_meta("free_company_size", int(size))
             size = size or s.get_meta("free_company_size", 0)  # a new price does not undo an older rule on size
             # the floor of the CRM belongs to the product that has a pilot price, never to a cheaper one
             floors = [x["amount"] for want in ("pilot", None) for q in ex.r.all("product") for x in q["offer"]["prices"] if want in (None, x["id"])]
             cents = round(floors[0] * 100)
+            ex.a._queue(f"policy:{p['id']}", "apply_policy", {"min_price_cents": int(cents), "min_free_company_size": int(size)})
             if unclear:
                 self.log("owner_price_unknown", change=p)
-                ex.a._tell(f"change-unclear:{p['id']}", "Your change names an amount that I could not match to one price, so no price was changed "
-                                                        f"for it. Which product and which price is it? You wrote: {text or j(p)}"[:600])
-            ex.a._queue(f"policy:{p['id']}", "apply_policy", {"min_price_cents": int(cents), "min_free_company_size": int(size)})
-            ex.a._tell(f"change-told:{p['id']}", f"Your change is live from now on: {text or j(p)}"[:600])
+                ex.a._tell(f"change-unclear:{p['id']}", "Your change names an amount that I could not match to one price, so I did not change a "
+                                                        f"price for it. Which product and which price is it? You wrote: {text or j(p)}"[:600])
+            else:
+                ex.a._tell(f"change-told:{p['id']}", f"Your change is live from now on: {text or j(p)}"[:600])
             s.set_meta(f"changed:{p['id']}", True)
             s.set_meta("owner_changes", later)
         self.wake.set()
@@ -773,37 +820,78 @@ class Session:
     def new_prices(self, p: dict, text: str) -> tuple[dict[str, dict], bool]:
         """What an owner change says about prices: {product: {price id: amount}}, and whether an amount is left that fits none."""
         products = {x["id"]: x for x in self.ex.r.all("product")}
-        amount = lambda cents: cents // 100 if cents % 100 == 0 else cents / 100
-        fields = {m[1] or "": v for k, v in p.items() if (m := re.fullmatch(r"new_(?:(\w+)_)?price_cents", k)) and type(v) is int}
-        low = p.get("min_price_cents") if type(p.get("min_price_cents")) is int else None
-        pid = str(p.get("product_id") or "").lower().replace("_", "-")
-        if not pid:
-            named = [i for i, x in products.items() if names(x, text)]
-            pid = named[0] if len(named) == 1 else ""
-            if not named and low is not None:  # a lowest price alone is about the pilot
-                pid = next((i for i, x in products.items() if any(y["id"] == "pilot" for y in x["offer"]["prices"])), "")
-        money = [m for m in MONEY.finditer(text) if not THRESHOLD.search(m["label"])]
-        if pid not in products:
-            return {}, bool(fields or low is not None or money)
-        now = {x["id"]: x["amount"] for x in products[pid]["offer"]["prices"]}
-        main, out, unclear = "pilot" if "pilot" in now else next(iter(now)), {}, False
-        for name, cents in fields.items():
-            name = name.replace("_", "-")
-            fits = [i for i in now if i == name] or [i for i in now if name and i.endswith(f"-{name}")] or ([main] if name in ("", "pilot") else [])
-            if fits:
-                out[fits[0]] = amount(cents)
-            else:
+        fields, unclear, low = {}, False, None
+        for k, v in p.items():
+            m = re.fullmatch(r"(new_)?(?:(\w+?)_)?price(_cents)?", k)
+            if not m or v is None or not (m[1] or m[3]) or (m[2] or "").split("_")[0] in ("old", "previous", "current", "max"):
+                continue
+            try:
+                n = float(str(v).replace(",", "").replace("$", "")) / (100 if m[3] else 1)
+            except ValueError:
                 unclear = True
-        if not fields and low is not None:
-            out[main] = amount(low)
-        if not fields and low is None:
-            new = {(price_id(m["label"]), float(m["n"].replace(",", ""))) for m in money}
-            new = [(i, n) for i, n in new if n not in now.values()]
-            if len(new) == 1:
-                i, n = new[0]
-                out[i if i in now else main] = int(n) if n == int(n) else n
-            unclear = len(new) > 1
-        return ({pid: out} if out else {}), unclear
+                continue
+            if m[2] == "min":
+                low = n
+            else:
+                unclear |= fields.setdefault((m[2] or "").replace("_", "-"), n) != n
+        named = [i for i, x in products.items() if names(x, text)]
+        pid = str(p.get("product_id") or "").lower().replace("_", "-") or (named[0] if len(named) == 1 else "")
+        if not pid and not named and low is not None:  # a lowest price alone is about the pilot
+            pid = next((i for i, x in products.items() if any(y["id"] == "pilot" for y in x["offer"]["prices"])), "")
+        now = {i: {y["id"]: y["amount"] for y in x["offer"]["prices"]} for i, x in products.items()}
+        main = lambda i: "pilot" if "pilot" in now[i] else next(iter(now[i]))
+        found: list[tuple[str, str, float]] = []
+        if fields or low is not None:
+            for name, n in (fields or {"": low}).items():
+                have = now.get(pid, {})
+                fits = [i for i in have if i == name] or [i for i in have if name and i.endswith(f"-{name}")] or ([main(pid)] if have and name in ("", "pilot") else [])
+                if fits:
+                    found.append((pid, fits[0], n))
+                else:
+                    unclear = True
+        else:
+            amounts, more = self.amounts(text)
+            unclear |= more
+            for before, n in amounts:
+                here = [i for i, x in products.items() if names(x, before)]
+                i = here[0] if len(here) == 1 else pid if not here else ""
+                price = last_price_id(before)
+                if i in now and price == "price" and price not in now[i]:
+                    price = main(i)
+                if i in now and price in now[i]:
+                    found.append((i, price, n))
+                else:
+                    unclear = True
+        out: dict[str, dict] = {}
+        for i, price in dict.fromkeys((i, x) for i, x, _ in found):
+            live = now[i][price]
+            new = {n for a, b, n in found if (a, b) == (i, price)}
+            new = new - {live} or new  # "the pilot of $4,000 is now $4,500" names the old price first
+            n = new.pop()
+            if new or not live / 10 <= n <= live * 10:
+                unclear = True
+            else:
+                out.setdefault(i, {})[price] = int(n) if n == int(n) else n
+        return out, unclear
+
+    @staticmethod
+    def amounts(text: str) -> tuple[list[tuple[str, float]], bool]:
+        """The new prices in a text, each with the words before it, and whether an amount is left that nobody can place."""
+        out, unclear = [], False
+        for sentence in re.split(r"(?<=[.!?;])\s|\n", text):
+            start = 0
+            for m in AMOUNT.finditer(sentence):
+                before, after = sentence[start:m.start()], sentence[m.end():]
+                if NOT_A_PRICE.match(after) or NOT_A_PRICE_BEFORE.search(before):
+                    unclear = True
+                elif OLD_PRICE.search(before) or THRESHOLD.search(before) and not RAISED_TO.search(before):
+                    continue
+                elif NEW_PRICE.search(before):
+                    out.append((before, float((m["a"] or m["b"]).replace(",", "")) * (1000 if m["ak"] or m["bk"] else 1)))
+                    start = m.end()
+                else:
+                    unclear = True
+        return out, unclear
 
     def order_news(self, d: dict) -> str:
         s, stage = self.ex.s, str(d.get("stage") or d.get("status"))

@@ -8,7 +8,8 @@ instructions: |
   pilot_agreed: call order_pilot. kind is new_product for a first order. kind is change only for a service we built for
   them before, with its id in product_ref. The request_text is for builders who have not seen the thread: what it does, who
   uses it, the rules with their figures, what it must never do, who answers questions. Use only what the customer said.
-  If a rule the builders need is missing, ask the customer one question with send_message and do not order yet.
+  Order as soon as you know what it does and the rules it follows. For the rest write "not stated" in the request.
+  Only if a rule the builders need is missing, ask the customer one question with send_message and do not order yet.
   pilot_status: tell the person in the event in two or three sentences what the state means and what comes next. If the
   event names no person, write to the person we talked to last. If the state is a failure, also call hand_to_owner.
   owner_decision: the owner refused the order. Tell the customer plainly, with the reason in the note if it is meant for them.

@@ -323,6 +323,20 @@ class Executor:
         return text
 
     # events that code handles
+    def on_pilot_agreed(self, e: dict) -> str:
+        return self._about_product(e)
+
+    def on_pilot_status(self, e: dict) -> str:
+        return self._about_product(e)
+
+    def _about_product(self, e: dict) -> str:
+        """With two orders the prospect's product is the last one named, so the event says which one it is about."""
+        p = json.loads(e["payload"] or "{}")
+        row = self.s.row("SELECT args FROM outbox WHERE key=?", p.get("order") or "")
+        if product := p.get("product") or (json.loads(row["args"]).get("sold_product") if row else None):
+            self.s.run("UPDATE prospects SET product=? WHERE id=?", product, e["prospect_id"])
+        return self.run(e)
+
     def on_first_contact(self, e: dict) -> str:
         """The approved template, filled in. No model writes here."""
         p = self.s.row("SELECT * FROM prospects WHERE id=?", e["prospect_id"])

@@ -643,11 +643,11 @@ class Actions:
                      f"{product['id']}@{product['version']}: {'; '.join(lines)}", f"approval of {st.event['id']}", "owner")
 
     def _to_pilot(self, st, a):
-        self._prospect(st)
+        product = self._prospect(st)["product"]
         self._person(st, a["agreed_by"])
         self.stage(st.prospect, "pilot_agreed", a["summary"])
-        self.add_event(f"agreed:{st.event['id']}", "pilot_agreed", st.prospect,
-                       {"person": a["agreed_by"], "summary": a["summary"], "mail_id": st.payload.get("mail_id")})
+        self.add_event(f"agreed:{st.event['id']}:{product or 'open'}", "pilot_agreed", st.prospect,  # one mail may order two products
+                       {"person": a["agreed_by"], "summary": a["summary"], "mail_id": st.payload.get("mail_id"), "product": product})
 
     def _pre_order(self, st, a):
         p = self._prospect(st)

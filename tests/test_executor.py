@@ -303,3 +303,20 @@ def test_a_slow_send_is_not_sent_again_by_the_flush(tmp_path):
     ("Not interested, please remove me.", "person"), ("Please remove me as the contact for billing, Ben does that.", None)])
 def test_opt_out_is_a_request_and_not_only_a_word(body, who):
     assert opt_out(body) == who
+
+
+@pytest.mark.parametrize("body, who", [
+    ("Unsubscribe, thanks", "person"), ("Kindly unsubscribe.", "person"), ("Hi Sam, unsubscribe.", "person"), ("Unsubscribe immediately.", "person"),
+    ("I'd really like to unsubscribe", "person"), ("Can you unsubscribe all of us?", "team"), ("I can't unsubscribe, there is no link.", "person"),
+    ("Is it possible to unsubscribe?", "person"), ("Unsubscribe our whole team.", "team"), ("Unsubscribe me from all your emails.", "person"),
+    ("Please unsubscribe from all your lists.", "person"), ("Please don't unsubscribe me.", None), ("Why did you unsubscribe me?", None),
+    ("How can we unsubscribe users in the pilot?", None), ("What happens when I unsubscribe?", None), ("They unsubscribe a lot.", None),
+    ("We track unsubscribe requests by hand.", None), ("Is the unsubscribe link tested too?", None), ("It must never unsubscribe people.", None),
+    ("Does your gate stop these messages when a test fails?", None), ("We want to stop all messages in the queue during a deploy.", None),
+    ("Can it stop any e-mails without evidence?", None), ("Can you stop all messages when a test fails?", None),
+    ("If checks fail, stop all messages.", None), ("Please stop all emails.", "person"), ("Thanks, but stop all these mails.", "person"),
+    ("Can you stop all messages to us?", "team"), ("Stop all emails from you to my address.", "person"), ("Stop all contact in the future.", "person"),
+    ("Please don't reach out to me before Monday, I am away.", None), ("Do not contact us during the audit.", None),
+    ("Don't email me this week. Never write to me again.", "person"), ("Do not contact me in the future.", "person"), ("Don't contact me at all.", "person")])
+def test_unsubscribe_and_stop_are_judged_by_their_sentence(body, who):
+    assert opt_out(body) == who
