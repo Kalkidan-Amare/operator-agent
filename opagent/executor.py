@@ -329,7 +329,6 @@ class Executor:
             return "parked"
         person = self.s.row("SELECT * FROM people WHERE id=?", json.loads(p["data"])["contact"])
         line = (self.m.live("prospect", p["id"], "line") or [{"text": ""}])[-1]["text"]
-        step = Step(agent, e, self.a.versions(p["id"]))
         for text in dict.fromkeys((line, "")):  # when the line fails the check, the mail goes without it
             fill = {"{name}": (person["name"] or "").split()[0], "{company}": p["company"], "{line}": text}
             out = {k: t[k] for k in ("subject", "body")}
@@ -337,7 +336,11 @@ class Executor:
                 out = {k: v.replace(slot, value) for k, v in out.items()}
             out["body"] = "\n".join(x.strip() for x in out["body"].splitlines()).replace("\n\n\n", "\n\n").strip()
             try:
-                outcome, ok = self.a.act(step, "send_message", {"person": person["id"], "claims": t["claims"], **out}), True
+                for _ in range(3):  # an entry that changes during the send voids it: the same mail is checked against the new entries
+                    step = Step(agent, e, self.a.versions(p["id"]))
+                    outcome, ok = self.a.act(step, "send_message", {"person": person["id"], "claims": t["claims"], **out}), True
+                    if outcome != "void":
+                        break
             except Refused as exc:
                 outcome, ok = f"refused: {exc}", False
             self._trace(event_id=e["id"], trigger=e["kind"], agent=agent["id"], prospect_id=p["id"], step="template",

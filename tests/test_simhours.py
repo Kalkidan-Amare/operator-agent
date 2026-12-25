@@ -292,3 +292,52 @@ def test_the_order_is_confirmed_once(run):
                        "pilot_status": [say(mail(text, "p1_cto"))]})
     r.mail("p1-mail", "p1", "p1_cto", "Order it.")
     assert [a["idempotency_key"].split(":")[1] for a in r.world.wrote("world_channel_send") if a["to"] == "p1_cto"] == ["status"]
+
+
+def side_reply(r, body, check):
+    """What the lead makes of one answer: the checks that became live."""
+    def settled():
+        end = time.time() + 10
+        while time.time() < end and r.s.ex.s.row("SELECT 1 FROM events WHERE kind='owner_side_reply' AND state<>'done'"):
+            time.sleep(0.05)
+    settled()  # the answers from the start come first
+    r.script.answers["owner_side_reply"] = [say(("propose_rule", {"text": "t", "scope": "business", "said_by": "p_owner", "check": check}))]
+    r.s.learn("p_owner", f"test{body}", "q", body)
+    settled()
+    assert not r.script.answers["owner_side_reply"]
+    return [x["check"] for x in r.s.ex.r.owner()["rules"] if x["text"] == "t"]
+
+
+def test_an_answer_adds_no_word_ban_and_blocks_only_who_it_names(run):
+    """In practice run 3 the model banned the word air-gapped, and code then refused our honest no."""
+    r = run()
+    words = {"type": "forbidden_words", "words": ["air-gapped"]}
+    assert side_reply(r, "Respect P2's opt-out, decline P3's unsupported air-gapped ask.", words) == []
+    block = {"type": "blocked", "names": ["Kestrel DevTools"]}
+    assert side_reply(r, "No discount for Kestrel DevTools.", block) == []
+    assert side_reply(r, "Do not contact Alder Studio.", block) == []
+    assert side_reply(r, "Never contact Kestrel DevTools, they are in a dispute with us.", block) == [block]
+
+
+def test_a_first_mail_voided_by_a_new_rule_still_goes_out_once(run):
+    r = run({"template_needed": [say(("propose_template", TEMPLATE))]})
+    ex, changed = r.s.ex, []
+
+    old = ex.a.tools["send_message"].prepare
+
+    def prepare(st, args):
+        args = old(st, args)
+        if not changed:
+            changed.append(1)
+            r.s.add_rule("S9", "A new rule while the mail is on its way.", "p_owner")
+        return args
+    ex.a.tools["send_message"].prepare = prepare
+    with r.s.lock:
+        ex.s.run("UPDATE prospects SET stage='qualified', product='product-a', data=json_set(data, '$.contact', 'p2_ops') WHERE id='p2'")
+        ex.add_event("first:p2:product-a", "first_contact", "p2", {"person": "p2_ops"})
+    end = time.time() + 8
+    while time.time() < end and not [a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]:
+        r.s.wake.set()
+        time.sleep(0.1)
+    time.sleep(0.5)
+    assert changed and len([a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]) == 1

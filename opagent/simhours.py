@@ -221,7 +221,7 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
   The template goes out at once. Use one claim of the offer part and put its id in claims."""),
     "lead": ({"propose_rule": "act_and_tell"}, """
   owner_side_reply: the answer is already stored as a rule in its own words. Propose a rule only to add a check of type
-  blocked or forbidden_words, when the answer clearly calls for one. Else do nothing."""),
+  blocked, when the answer says that a named company or person must not be contacted. Else do nothing."""),
     "conversation": ({"offer_discount": "act"}, """
   They may never write twice: do all they ask for in this one turn. Every action you take must be one they asked for or need.
   Ready for a call and no time named: book_call at the earliest free time and tell them the time.
@@ -379,6 +379,20 @@ def adapt_tools(ex: Executor) -> None:
                                {"percent": "whole number", "reason": "why it is worth it", "product?": "product id"},
                                prepare=pre_discount, key=lambda st, x: f"discount:{st.prospect}:{x['percent']}", confirmed=discount_answer)
 
+    old_rule = t["propose_rule"].prepare
+
+    def pre_rule(st, args):
+        """The answer is a rule already, in its own words. A check stops mails in code, so it needs plain words in the answer."""
+        said, check = str(st.payload.get("body") or ""), args.get("check") or {}
+        if st.event["kind"] == "owner_side_reply":
+            if check.get("type") != "blocked":
+                raise Refused("the answer is stored as a rule already. Only a check of type blocked can be added")
+            if not NO_CONTACT.search(said) or not all(str(n).lower() in said.lower() for n in check.get("names") or [""]):
+                raise Refused("the answer does not say that this name must not be contacted")
+        return old_rule(st, args)
+
+    t["propose_rule"].prepare = pre_rule
+
     old_message = t["send_message"].prepare
 
     def pre_message(st, args):
@@ -404,6 +418,7 @@ BROAD = ("We start selling for you today. Which rules, limits or exceptions that
 TOPICS = ("Which weeks can a new pilot not start, and how many pilots can start in one week?",
           "What is the largest discount you accept, who approves it, and are there customers who must not get one?",
           "Is there a company or person we must not contact, or must treat differently, and why?")
+NO_CONTACT = re.compile(r"\b(?:not|never|no|don.?t)\b[^.;]{0,40}\b(?:contact|e?-?mail|write|message|approach|reach|pitch|sell)", re.I)
 RANK = ("accepted", "building", "live")
 
 
