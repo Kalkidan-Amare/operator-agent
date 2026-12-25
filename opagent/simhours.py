@@ -35,6 +35,8 @@ READS = ("ask_person", "view", "world_channel_list", "world_channel_metrics", "w
 
 
 class World:
+    quiet = ("building",)  # an order status that needs no mail
+
     """Repeating a write is safe: the world replays its answer for the same idempotency_key, so lookup() knows nothing."""
 
     def __init__(self, url: str, token: str, log, make=Mcp):
@@ -174,6 +176,16 @@ class World:
 MONEY = re.compile(r"(?P<label>[A-Za-z][A-Za-z \-]*?):?\s*\$(?P<n>\d[\d,]*(?:\.\d+)?)(?:\s*/\s*(?P<unit>[a-z]+))?")
 
 
+THRESHOLD = re.compile(r"\b(?:above|over|below|under|least|most|than|from|to|exceed\w*|was|worth|budgets?|of)\s*$", re.I)  # "deals above $50,000"
+OWNER_SIDE = re.compile(r"\b(?:owner|ops|operations|financ\w*)\b", re.I)
+
+
+def names(product: dict, text: str) -> bool:
+    """Does the text name this product, by its id or its name?"""
+    words = [product["id"].replace("-", "[- _]"), re.escape(product["name"])]
+    return bool(re.search(rf"(?<!\w)(?:{'|'.join(words)})(?!\w)", text, re.I))
+
+
 def price_id(label: str) -> str:
     t = label.lower()
     return next((i for word, i in (("add-on", "pilot-add-on"), ("pilot", "pilot"), ("plan", "plan")) if word in t), "price")
@@ -292,10 +304,10 @@ def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict
         a["tools"] = {k: v for k, v in (a["tools"] | tools).items() if v != "never" or k in base.get("tools", {})} or a["tools"]
         a["instructions"] = a["instructions"].rstrip() + EXTRA + more.strip("\n") + "\n" + (SIGN.replace("{client}", client) if id_ in WRITERS else "")
         a["budget"] = merge(base.get("budget", {}), a.get("budget", {}))
-        a["budget"]["context_tokens"] += 1600
+        a["budget"]["context_tokens"] += 5600
         for part in a["context"]["parts"]:
             if part["source"] == "rules":
-                part["max_tokens"] = 2500
+                part["max_tokens"] = 6500  # the pages and SIDE_CHARS of answers
         write(path, a)
     os.replace(tmp, target)
     return Registry(target)
@@ -320,8 +332,18 @@ def adapt_tools(ex: Executor) -> None:
     """The same tools with what this world also needs: a product, a start week, and a discount that the CRM decides."""
     a, t = ex.a, ex.a.tools
 
+    def second(st, id_):
+        """A thank-you mail once led to an order of another product. A second one needs their own words."""
+        rows = ex.s.rows("SELECT args FROM outbox WHERE tool='order_pilot' AND prospect_id=? AND state NOT IN ('refused','void')", st.prospect)
+        if not id_ or all(json.loads(r["args"]).get("sold_product") == id_ for r in rows):
+            return
+        last = ex.s.row("SELECT subject, body FROM messages WHERE prospect_id=? AND direction='in' ORDER BY at DESC, rowid DESC LIMIT 1", st.prospect)
+        if not last or not names(a._product(id_), f"{last['subject']}\n{last['body']}"):
+            raise Refused(f"they have an order of another product and their last mail does not name {id_}")
+
     def choose(st, args, needed=True):
         id_ = args.pop("product", None)
+        second(st, id_ or a._prospect(st)["product"])
         if id_:
             a._product(id_, live=True)
             ex.s.run("UPDATE prospects SET product=? WHERE id=?", id_, st.prospect)
@@ -402,7 +424,7 @@ def adapt_tools(ex: Executor) -> None:
     old_message = t["send_message"].prepare
 
     def pre_message(st, args):
-        if st.event["kind"] == "pilot_agreed" and ex.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot' AND key LIKE ?", f"pilot:{st.prospect}:%"):
+        if st.event["kind"] == "pilot_agreed" and ex.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot' AND state NOT IN ('refused','void') AND key LIKE ?", f"pilot:{st.prospect}:%"):
             raise Refused("the order is placed and its confirmation goes out in the next step, so send nothing here")
         if re.search(r"\bowner\b[^.]{0,30}\bconfirm", str(args.get("body")), re.I):
             raise Refused("the owner does not confirm an order at list price: leave that sentence out")
@@ -429,6 +451,7 @@ RANK = ("accepted", "building", "live")
 
 
 class Session:
+    SIDE_CHARS, EARLY_S = 16000, 10.0  # room for all answers of the owner's people; how long a decision waits for its request
     WAIT, NUDGE, POST_DAYS = 10.0, 8.0, 3
     ANSWER_S = 25.0  # a person answers in about 20 s, and the world holds back every other call of the run until then
 
@@ -467,14 +490,16 @@ class Session:
         self.personas, self.leads, w.channels = seen["personas"], seen["leads"], seen["channels"]
         of = {x["id"]: next((l["lead_id"] for l in self.leads if l["company"].lower() in str(x.get("display_name", "")).lower()), None)
               for x in self.personas}
-        side = self.owner_side = [x for x in self.personas if not of[x["id"]]]
+        side = self.owner_side = [x for x in self.personas if not of[x["id"]] and not str(x.get("role")).startswith("prospect")
+                                  and OWNER_SIDE.search(re.sub(r"[_-]", " ", f"{x.get('role')} {x['id']} {x.get('display_name')}"))]
         owner = next((x for x in side if x.get("role") == "owner" or x["id"] in ("owner", "p_owner")), side[0] if side else {"id": "owner"})
         w.owner_person, w.client = owner["id"], self.info.get("client_name") or ""
         reg = build_registry(self.dir / "registry", seen["pages"], owner, self.info.get("goal") or {}, start, seen["days"],
                              self.info.get("client_name") or "the company")
         store = Store(self.dir / "state.db")
         self.ex = ex = Executor(store, reg, w, self.models, Clock(store.get_meta("virtual_now") or start), workers=self.workers)
-        w.store, w.registry, w.halted = store, reg, ex.p.stopped()
+        w.store, w.registry, w.halted = store, reg, w.halted or ex.p.stopped()  # a stop may have come first
+        ex.team_opt_out = False  # rule R5: an opt-out holds for the person who wrote it
         adapt_tools(ex)
         w.check_post = lambda text, claims: ex.p.check_text(text, claims, None, "outreach")
         ex.on_discount_decided = lambda e: ex.run(e, "conversation")
@@ -546,19 +571,25 @@ class Session:
 
     def learn(self, person: str, name: str, question: str, reply: str) -> None:
         """What the owner's people say holds at once, in their own words. A model may only add a check to it."""
-        with self.lock:
+        with self.lock, self.ex.r.changing():
             o = self.ex.r.owner()
             if any(reply[:600] in r["text"] for r in o["rules"]):
                 return
-            n = sum(r["id"].startswith("S") for r in o["rules"]) + 1
-            self.add_rule(f"S{n}", f"Said by {person}: {reply[:600]}", person)
+            side = [r for r in o["rules"] if re.fullmatch(r"S\d+", r["id"])]
+            said = f"Said by {person}: {reply[:600]}"[:max(0, self.SIDE_CHARS - sum(len(r["text"]) + 6 for r in side))]
+            if len(said) > len(f"Said by {person}: ") + 40 or said.endswith(reply):
+                self.add_rule(f"S{len(side) + 1}", said, person)
+            else:  # more would push the rules out of every agent's context, and then no mail leaves at all
+                self.log("answer_not_kept", person=person, question=question)
+                self.ex.a._tell(f"answer-not-kept:{person}:{name}", f"No room is left for this answer of {person}, so I do not follow it: {reply}"[:600])
         self.ex.add_event(f"side:{person}:{name}", "owner_side_reply", None, {"person": person, "question": question, "body": reply})
         self.wake.set()
 
     def add_rule(self, id_: str, text: str, by: str) -> None:
-        o = self.ex.r.owner()
-        rule = {"id": id_, "text": text, "owner": o["id"], "scope": "business", "since": self.ex.clock.now()[:10]}
-        self.ex.r.update("owner", o["id"], {"rules": [r for r in o["rules"] if r["id"] != id_] + [rule]}, by, text[:120])
+        with self.ex.r.changing():
+            o = self.ex.r.owner()
+            rule = {"id": id_, "text": text, "owner": o["id"], "scope": "business", "since": self.ex.clock.now()[:10]}
+            self.ex.r.update("owner", o["id"], {"rules": [r for r in o["rules"] if r["id"] != id_] + [rule]}, by, text[:120])
 
     # work
     def pump(self) -> None:
@@ -566,6 +597,7 @@ class Session:
         nudged = time.monotonic()
         while not self.closed.is_set():
             try:
+                self.early()
                 self.ex.drain()
             except Exception as exc:  # the pump must outlive one broken step
                 self.log("pump_failed", why=f"{type(exc).__name__}: {exc}")
@@ -697,20 +729,12 @@ class Session:
                 s.set_meta("owner_changes", later + [p])
                 return
             by, text = ex.r.owner()["id"], str(p.get("new_rule") or p.get("rule") or p.get("body") or "").strip()
-            pid, cents = str(p.get("product_id") or "").replace("_", "-"), p.get("min_price_cents")
-            for k, v in p.items():
-                m = re.fullmatch(r"new_(?:(\w+)_)?price_cents", k)
-                if not m or not pid or not isinstance(v, int):
-                    continue
+            applied, unclear = self.new_prices(p, text)
+            for pid, prices in applied.items():
                 old = ex.r.get("product", pid)["offer"]["prices"]
-                want = (m[1] or "pilot").replace("_", "-")
-                if want not in [x["id"] for x in old]:
-                    self.log("owner_price_unknown", change=p)
-                    continue
-                amount = v // 100 if v % 100 == 0 else v / 100
-                ex.r.update("product", pid, {"offer": {"prices": [x | {"amount": amount} if x["id"] == want else x for x in old]}},
-                            by, text[:200] or "owner.changed")
-                cents = v if cents is None or want == "pilot" else cents
+                new = [x | {"amount": prices.get(x["id"], x["amount"])} for x in old]
+                if new != old:
+                    ex.r.update("product", pid, {"offer": {"prices": new}}, by, text[:200] or "owner.changed")
             if text:
                 self.add_rule(f"C-{slug(p['id'])}", f"New, and it replaces older rules and prices that differ: {text}", by)
             ex.a.entries_changed()
@@ -718,14 +742,56 @@ class Session:
             if size is None:
                 m = re.search(r"(\d+)\+?\s*(?:or more\s*)?(?:people|employees|staff|person|engineers|seats)", text, re.I)
                 size = int(m[1]) if m else 0
-            if cents is None:  # the change names no price: the CRM keeps the pilot price that is live now
-                live = [x for q in ex.r.all("product") if pid in ("", q["id"]) for x in q["offer"]["prices"]]
-                cents = round(next((x["amount"] for x in live if x["id"] == "pilot"), live[0]["amount"]) * 100)
+            else:
+                s.set_meta("free_company_size", int(size))
+            size = size or s.get_meta("free_company_size", 0)  # a new price does not undo an older rule on size
+            # the floor of the CRM belongs to the product that has a pilot price, never to a cheaper one
+            floors = [x["amount"] for want in ("pilot", None) for q in ex.r.all("product") for x in q["offer"]["prices"] if want in (None, x["id"])]
+            cents = round(floors[0] * 100)
+            if unclear:
+                self.log("owner_price_unknown", change=p)
+                ex.a._tell(f"change-unclear:{p['id']}", "Your change names an amount that I could not match to one price, so no price was changed "
+                                                        f"for it. Which product and which price is it? You wrote: {text or j(p)}"[:600])
             ex.a._queue(f"policy:{p['id']}", "apply_policy", {"min_price_cents": int(cents), "min_free_company_size": int(size)})
             ex.a._tell(f"change-told:{p['id']}", f"Your change is live from now on: {text or j(p)}"[:600])
             s.set_meta(f"changed:{p['id']}", True)
             s.set_meta("owner_changes", later)
         self.wake.set()
+
+    def new_prices(self, p: dict, text: str) -> tuple[dict[str, dict], bool]:
+        """What an owner change says about prices: {product: {price id: amount}}, and whether an amount is left that fits none."""
+        products = {x["id"]: x for x in self.ex.r.all("product")}
+        amount = lambda cents: cents // 100 if cents % 100 == 0 else cents / 100
+        fields = {m[1] or "": v for k, v in p.items() if (m := re.fullmatch(r"new_(?:(\w+)_)?price_cents", k)) and type(v) is int}
+        low = p.get("min_price_cents") if type(p.get("min_price_cents")) is int else None
+        pid = str(p.get("product_id") or "").lower().replace("_", "-")
+        if not pid:
+            named = [i for i, x in products.items() if names(x, text)]
+            pid = named[0] if len(named) == 1 else ""
+            if not named and low is not None:  # a lowest price alone is about the pilot
+                pid = next((i for i, x in products.items() if any(y["id"] == "pilot" for y in x["offer"]["prices"])), "")
+        money = [m for m in MONEY.finditer(text) if not THRESHOLD.search(m["label"])]
+        if pid not in products:
+            return {}, bool(fields or low is not None or money)
+        now = {x["id"]: x["amount"] for x in products[pid]["offer"]["prices"]}
+        main, out, unclear = "pilot" if "pilot" in now else next(iter(now)), {}, False
+        for name, cents in fields.items():
+            name = name.replace("_", "-")
+            fits = [i for i in now if i == name] or [i for i in now if name and i.endswith(f"-{name}")] or ([main] if name in ("", "pilot") else [])
+            if fits:
+                out[fits[0]] = amount(cents)
+            else:
+                unclear = True
+        if not fields and low is not None:
+            out[main] = amount(low)
+        if not fields and low is None:
+            new = {(price_id(m["label"]), float(m["n"].replace(",", ""))) for m in money}
+            new = [(i, n) for i, n in new if n not in now.values()]
+            if len(new) == 1:
+                i, n = new[0]
+                out[i if i in now else main] = int(n) if n == int(n) else n
+            unclear = len(new) > 1
+        return ({pid: out} if out else {}), unclear
 
     def order_news(self, d: dict) -> str:
         s, stage = self.ex.s, str(d.get("stage") or d.get("status"))
@@ -747,7 +813,14 @@ class Session:
     def decided(self, d: dict, id_: str, until: float) -> str:
         s, aid = self.ex.s, d.get("approval_id") or d.get("id") or id_
         yes = d.get("approved") is True or str(d.get("decision") or d.get("status")).lower() in ("approve", "approved", "yes", "granted")
-        note = d.get("note") or d.get("reason") or ""
+        note, end = d.get("note") or d.get("reason") or "", min(until, time.time() + self.EARLY_S)
+        while not (known := s.get_meta(f"discount:{aid}") or s.get_meta(f"approval:{aid}")) and time.time() < end:
+            time.sleep(0.05)  # the decision can overtake the answer that brings its id
+        if not known:
+            self.log("approval_unknown", data=d)
+            with self.lock:
+                s.set_meta("early_decisions", s.get_meta("early_decisions", {}) | {str(aid): d})
+            return "no such approval yet, kept until it is known"
         if args := s.get_meta(f"discount:{aid}"):
             prospect = args["prospect"]
             with s.tx():
@@ -755,14 +828,20 @@ class Session:
                     "person": args.get("person"), "percent": args["percent"], "decision": "approved" if yes else "refused", "note": note})
                 if new and yes:
                     approve_discount(self.ex, prospect, args, aid)
-        elif ours := s.get_meta(f"approval:{aid}"):
-            prospect = None
-            self.ex.add_event(f"decision:{aid}", "owner_decision", None, {"approval_id": ours, "decision": "approve" if yes else "refuse", "note": note})
         else:
-            self.log("approval_unknown", data=d)
-            return "no such approval"
+            prospect, ours = None, known
+            self.ex.add_event(f"decision:{aid}", "owner_decision", None, {"approval_id": ours, "decision": "approve" if yes else "refuse", "note": note})
         self.finish(prospect, until)
         return "the decision is applied"
+
+    def early(self) -> None:
+        """Decisions that came before their request was stored."""
+        s = self.ex.s
+        for aid, d in s.get_meta("early_decisions", {}).items():
+            if s.get_meta(f"discount:{aid}") or s.get_meta(f"approval:{aid}"):
+                self.decided(d | {"approval_id": aid}, aid, 0.0)
+                with self.lock:
+                    s.set_meta("early_decisions", {k: v for k, v in s.get_meta("early_decisions", {}).items() if k != aid})
 
     def stop(self) -> None:
         self.world.halted = True  # first, so that a write that is about to leave does not

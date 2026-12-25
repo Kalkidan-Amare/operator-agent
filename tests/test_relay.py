@@ -1,7 +1,10 @@
 import json
 import threading
 
-from opagent.mcpclient import McpDown, mask
+import httpx
+import pytest
+
+from opagent.mcpclient import Mcp, McpAuth, McpDown, mask
 from opagent.relay import Log, Relay
 
 
@@ -74,3 +77,35 @@ def test_secrets_do_not_reach_the_log(tmp_path):
     text = (tmp_path / "log.jsonl").read_text()
     assert "abc-" not in text and json.loads(text)["item"]["world"]["mcp_url"] == "u"
     assert mask({"headers": {"a": "abc"}}) == {"headers": "***"}
+
+
+@pytest.mark.parametrize("status, kind, body", [(200, "text/html", "<html>"), (200, "application/json", "[]"), (200, "application/json", '{"id": 1}'),
+                                                (200, "text/event-stream", "data: half {"), (401, "application/json", "{}")])
+def test_one_bad_answer_does_not_end_the_loop(tmp_path, monkeypatch, status, kind, body):
+    r, n = relay(tmp_path, lambda item: {}), []
+    monkeypatch.setattr("opagent.relay.time.sleep", lambda s: None)
+    r.mcp = Mcp("http://door.example", {})
+    r.mcp.ready = True
+
+    def post(*a, **k):
+        n.append(1)
+        if len(n) == 3:
+            r.stop.set()
+        return httpx.Response(status, text=body, headers={"content-type": kind})
+    r.mcp.http = type("Http", (), {"post": staticmethod(post)})()
+    r.loop()
+    assert len(n) == 3
+
+
+def test_a_reply_survives_one_refused_key(tmp_path):
+    r, left = relay(tmp_path, lambda item: {"ok": True}), [1]
+    old = r.mcp.call
+
+    def call(name, args):
+        if name == "endpoint_reply" and left:
+            left.pop()
+            raise McpAuth("status 401")
+        return old(name, args)
+    r.mcp.call = call
+    r.one({"message_id": "m1"})
+    assert [a["output"] for a in r.mcp.sent("endpoint_reply")] == [{"ok": True}]

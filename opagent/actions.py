@@ -65,6 +65,7 @@ class Tool:
     confirmed: Callable | None = None          # (row, args, result) -> None, in the transaction that confirms
 
 
+AGAIN = ("book_call", "order_pilot")  # after a service's no, other args are a new request. The same args are not
 DONE_ORDERS = ("live", "released", "completed", "done", "failed", "cancelled", "rejected")
 
 
@@ -152,6 +153,7 @@ class Actions:
             return tool.local(st, args) or "done"
         key = args.pop("_key", None) or (tool.key(st, args) if tool.key else f"{name}:{slug(st.event['id'])}")
         with self.s.tx():
+            key, args = self._again(name, key, args)
             old = self.s.row("SELECT * FROM outbox WHERE key=?", key)
             if not old:
                 self.s.insert("outbox", key=key, tool=name, agent=st.agent["id"], prospect_id=st.prospect, args=j(args),
@@ -159,16 +161,42 @@ class Actions:
                               versions=st.versions, event_id=st.event["id"])
                 if tier == "wait":
                     self._ask_approval(key, name, args, st, why)
+        self._raise_no(name, key)
         if old and old["state"] not in ("intent", "sending"):
             return f"already {old['state']}: {key}. Do not do it again."
         if tier == "wait":
             return "waits for the owner. Do not tell the prospect it is approved."
         state = self.deliver(key)
+        self._raise_no(name, key)
         if state == "confirmed" and tier == "act_and_tell":
             self._tell(f"told:{key}", f"{st.agent['id']} did {name} for {st.prospect or 'the business'}: {j(args)[:400]}", st)
         if state == "confirmed" and (note := json.loads(self.s.row("SELECT result FROM outbox WHERE key=?", key)["result"] or "{}").get("note")):
             return str(note)
         return {"confirmed": "done", "sending": "accepted by our outbox, it goes out when the service is back"}.get(state, state)
+
+    def _again(self, name: str, key: str, args: dict) -> tuple[str, dict]:
+        """The row this request belongs to. A refused booking or order may be asked for again with other args, under key~2, ~3."""
+        rows, n = [], 1
+        while name in AGAIN and (r := self.s.row("SELECT * FROM outbox WHERE key=?", key if n == 1 else f"{key}~{n}")):
+            rows.append(r)
+            n += 1
+        if not rows:
+            return key, args
+        if rows[-1]["state"] != "refused" or not rows[-1]["result"]:  # it lives, or the owner said no, which has no result
+            return rows[-1]["key"], args
+        plain = lambda a: {k: v for k, v in a.items() if k != "order_id"}
+        same = next((r["key"] for r in rows if plain(json.loads(r["args"])) == plain(json.loads(j(args)))), None)
+        if same:
+            return same, args
+        return f"{key}~{n}", args | ({"order_id": f"{args['order_id']}-{n}"} if "order_id" in args else {})
+
+    def _raise_no(self, name: str, key: str) -> None:
+        """A no must reach the agent as a no, or its next mail says that the call is booked."""
+        r = self.s.row("SELECT state, result FROM outbox WHERE key=?", key)
+        if not r:  # voided for a changed entry: its key is free again and the work starts over
+            return
+        if r["state"] == "refused" or r["state"] == "void" and name != "send_message":
+            raise Refused(json.loads(r["result"] or "{}").get("why") or "the owner said no")
 
     def _clean(self, tool: Tool, args: dict) -> dict:
         names = {n.rstrip("?"): n.endswith("?") for n in tool.args}
@@ -343,6 +371,10 @@ class Actions:
             if r["versions"] != (new := self.versions(r["prospect_id"])):
                 self._void(r, [f"written from {r['versions']}, now {new}"])
         self.s.run("UPDATE events SET state='new', retry_at=NULL WHERE kind='first_contact' AND state='parked'")
+        live = {f"{p['id']}@{p['version']}" for p in self.r.all("product")}
+        for m in self.s.rows("SELECT id, text FROM memory WHERE kind='approved_terms' AND forgotten_at IS NULL"):
+            if not live & set(re.findall(r"[\w-]+@\d+", m["text"])):  # a discount on a price that is gone
+                self.s.run("UPDATE memory SET forgotten_at=? WHERE id=?", self.now(), m["id"])
 
     # prospects
     def _prospect(self, st: Step) -> dict:
@@ -355,6 +387,11 @@ class Actions:
         old = self.s.row("SELECT stage FROM prospects WHERE id=?", prospect_id)
         if not old or old["stage"] == stage:
             return
+        if old["stage"] == "opted_out" and stage in ("declined", "disqualified", "with_owner", "silent"):
+            last = self.s.row("SELECT p.opted_out_at o FROM messages m JOIN people p ON p.id=m.person_id WHERE m.prospect_id=? "
+                              "AND m.direction='in' ORDER BY m.at DESC, m.rowid DESC LIMIT 1", prospect_id)
+            if not last or last["o"]:  # nobody has written since, so the opt-out stays the last word
+                return
         self.s.run("UPDATE prospects SET stage=?, stage_reason=?, updated=? WHERE id=?", stage, reason[:300], self.now(), prospect_id)
         n = self.s.row("SELECT COUNT(*) n FROM outbox WHERE tool='update_record' AND prospect_id=?", prospect_id)["n"]
         self.s.insert("outbox", key=f"record:{prospect_id}:{n + 1}", tool="update_record", agent="code", prospect_id=prospect_id,
@@ -401,7 +438,7 @@ class Actions:
                         self.s.run("UPDATE approvals SET state='void' WHERE key=? AND state='waiting'", r["key"])
             left = self.s.row("SELECT COUNT(*) n FROM people WHERE prospect_id=? AND opted_out_at IS NULL", prospect_id)["n"]
             contact = json.loads(self.s.row("SELECT data FROM prospects WHERE id=?", prospect_id)["data"]).get("contact")
-            if not left or contact in people:
+            if not left or not contact or contact in people:
                 self.stage(prospect_id, "opted_out", "asked to be left alone")
                 self.s.run("UPDATE prospects SET next_follow_up=NULL WHERE id=?", prospect_id)
 
@@ -543,7 +580,8 @@ class Actions:
         if person["opted_out_at"]:
             raise Refused(f"{person['name']} asked to be left alone (rule R1)")
         slots = [str(x) for x in self.s.get_meta("calendar_slots", [])]
-        if a["slot"] not in slots and not self.s.row("SELECT 1 FROM outbox WHERE key=?", f"call:{st.prospect}"):
+        if a["slot"] not in slots and not self.s.row("SELECT 1 FROM outbox WHERE tool='book_call' AND prospect_id=? AND state NOT IN "
+                                                     "('refused','void')", st.prospect):
             raise Refused(f"that time is not free. Free: {', '.join(slots) or 'none'}")
         return a
 
@@ -692,6 +730,10 @@ class Actions:
         return rules, id_
 
     def _apply_rule(self, st, a):
+        with self.r.changing():
+            return self._write_rule(a)
+
+    def _write_rule(self, a):
         o = self.r.owner()
         if any(r["text"] == a["text"] and r["scope"] == a["scope"] and r.get("check") == (a.get("check") or None) for r in o["rules"]):
             return "already so"  # a replayed step

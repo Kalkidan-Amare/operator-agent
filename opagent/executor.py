@@ -39,6 +39,7 @@ class Executor:
         self.p = Policy(store, registry, clock.now)
         self.ctx = Context(store, registry, self.m, clock.now)
         self.workers, self.checker_id = workers, checker
+        self.team_opt_out = True  # "leave us alone" holds for the whole team. A world whose rules say one person sets it to False
         self.supported: set[str] = set()  # templates the second reader has passed
         self.a = Actions(store, registry, self.m, self.p, service, clock.now, self.add_event, self._check if checker else None)
         if not self.s.get_meta("started"):
@@ -79,7 +80,7 @@ class Executor:
         if already and already["opted_out_at"]:
             self._close(event_id, f"{person} opted out before and wrote again. The owner may answer by hand.", prospect_id, tell=True)
         elif wish:
-            who = [x["id"] for x in self.s.rows("SELECT id FROM people WHERE prospect_id=? AND (id=? OR ?)", prospect_id, person, wish == "team")]
+            who = [x["id"] for x in self.s.rows("SELECT id FROM people WHERE prospect_id=? AND (id=? OR ?)", prospect_id, person, wish == "team" and self.team_opt_out)]
             self.a.opt_out(prospect_id, who, p.get("mail_id") or event_id)
             self._close(event_id, f"asked to be left alone ({wish}). No answer is sent.", prospect_id)
         else:
@@ -415,7 +416,7 @@ class Executor:
                     self._trace(agent="code", step="heartbeat", prospect_id=p["id"], action="order_status", outcome="no answer", why=str(exc)[:200])
                     continue
                 status = str(got.get("status", old))
-                if status != old:
+                if status != old and status not in getattr(self.service, "quiet", ()):
                     with self.s.tx():
                         now = json.loads(self.s.row("SELECT data FROM prospects WHERE id=?", p["id"])["data"])["orders"]
                         self.a.data(p["id"], orders=now | {key: status})

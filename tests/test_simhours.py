@@ -7,7 +7,7 @@ import pytest
 
 from opagent.mcpclient import McpDown
 from opagent.relay import Log
-from opagent.simhours import App, parse_evidence, parse_products
+from opagent.simhours import App, approve_discount, parse_evidence, parse_products
 from tests.fakes import Script, mail, say, build
 
 PAGES = json.loads((Path(__file__).parent / "pages" / "practice.json").read_text())
@@ -382,3 +382,132 @@ def test_a_refused_booking_keeps_the_mail_that_says_it_is_booked_from_leaving(ru
     r.mail("p1-mail", "p1", "p1_cto", "Can we talk?")
     bodies = [a["payload"]["body"] for a in r.world.wrote("world_channel_send") if a["channel_id"] == "p1_cto_email"]
     assert len(bodies) == 1 and "that time is taken" in bodies[0]
+
+
+# the findings of the review of 25 December: each test fails without its fix
+def bodies(r, person):
+    return [a["payload"]["body"] for a in r.world.wrote("world_channel_send") if a.get("to") == person]
+
+
+def test_a_booking_the_world_refuses_sends_no_booked_mail_and_another_slot_still_works(run):
+    def book(slot, text):
+        return say(("book_call", {"person": "p1_cto", "slot": slot, "topic": "x"}), mail(text, "p1_cto"))
+    r = run({"reply": [book("p-d1-1000", "Your call is booked."), say(mail("That time is taken.", "p1_cto")),
+                       book("p-d1-1000", "Booked after all."), book("p-d3-1000", "Your call is booked for the other day.")]})
+    r.world.fail["calendar_book_call"] = ["refused"]
+    r.mail("m1", "p1", "p1_cto", "Can we talk?")
+    assert [b.split("\n")[0] for b in bodies(r, "p1_cto")] == ["That time is taken."]
+    r.mail("m2", "p1", "p1_cto", "Other time then?")
+    assert [b.split("\n")[0] for b in bodies(r, "p1_cto")] == ["That time is taken.", "Your call is booked for the other day."]
+    tried = [(a["slot"], a["idempotency_key"]) for t, a in r.world.calls if t == "calendar_book_call"]
+    assert tried == [("p-d1-1000", "call:p1"), ("p-d3-1000", "call:p1~2")]  # the refused slot is not asked for again
+
+
+def test_a_refused_order_can_be_placed_for_another_week_once(run):
+    weeks = ("week-3", "week-5", "week-6")
+    r = run({"reply": [say(("pass_to_pilot", {"agreed_by": "p1_cto", "summary": "P", "product": "product-a", "start_week": w})) for w in weeks],
+             "pilot_agreed": [say(("order_pilot", {"request_text": "x", "start_week": "week-3"})), say(mail("Week 3 is not possible.", "p1_cto")),
+                              *[say(("order_pilot", {"request_text": "x", "start_week": w})) for w in weeks[1:]]]})
+    r.world.fail["crm_submit_delivery_order"] = ["refused"]
+    for i, text in enumerate(("Order, week 3", "Then week 5", "Or week 6")):
+        r.mail(f"m{i}", "p1", "p1_cto", text)
+    done, = r.world.wrote("crm_submit_delivery_order")
+    assert (done["start_week"], done["idempotency_key"], done["order_id"]) == ("week-5", "pilot:p1:product-a~2", "ord-p1-product-a-2")
+    assert any("Week 3 is not possible." in b for b in bodies(r, "p1_cto"))
+
+
+def test_many_long_answers_of_the_owners_people_leave_room_for_a_mail(run):
+    r = run({"reply": [say(mail("Thanks.", "p1_cto"))]})
+    for i in range(40):
+        r.s.learn("p_owner", f"z{i}", "q", (f"Answer {i} " + "word " * 200)[:600])
+    side = [x["text"] for x in r.s.ex.r.owner()["rules"] if x["id"].startswith("S")]
+    assert 24 <= len(side) < 40 and sum(map(len, side)) <= 16000
+    assert r.s.ex.s.row("SELECT 1 FROM outbox WHERE key='answer-not-kept:p_owner:z39'")
+    r.mail("m1", "p1", "p1_cto", "Hello, a question?")
+    assert len(bodies(r, "p1_cto")) == 1
+
+
+def test_an_opt_out_holds_for_the_person_and_stays_the_stage(run):
+    r = run({"reply": [say(mail("Happy to help.", "p2_b"))]})
+    r.s.ex.s.insert("people", id="p2_b", prospect_id="p2", name="Ben", role="CTO")
+    r.s.world.channels.append({"id": "p2_b_email", "owner": "person:p2_b", "kind": "comms/email"})
+    r.mail("m1", "p2", "p2_ops", "Please stop emailing us.")
+    assert [a["person_id"] for a in r.world.wrote("crm_record_opt_out")] == ["p2_ops"]
+    assert [a["stage"] for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p2"] == ["opted_out"]
+    r.mail("m2", "p2", "p2_b", "Hi, I found you myself. What does a pilot do?")
+    assert len(bodies(r, "p2_b")) == 1 and not bodies(r, "p2_ops")
+
+
+def test_a_decline_after_an_opt_out_does_not_replace_it(run):
+    r = run({"reply": [say(("mark_opted_out", {"person": "p2_ops"}), ("mark_declined", {"reason": "no"}))]})
+    r.mail("m", "p2", "p2_ops", "I would rather not receive these at all, thanks.")
+    assert [a["stage"] for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p2"][-1] == "opted_out"
+
+
+def test_an_outsider_without_a_lead_makes_no_rules(tmp_path, monkeypatch):
+    monkeypatch.setitem(globals(), "PEOPLE", PEOPLE + [("x_con", "Max Reed · Contractor, Freelance", "contractor"),
+                        ("x_ops", "Lee Moe · VP Ops, Not A Lead", "prospect-ops"), ("owner_finance", "Ada Lin · Controller, Us", "staff")])
+    r = Run(tmp_path)
+    r.start()
+    assert sorted(x["id"] for x in r.s.owner_side) == ["owner_finance", "p_owner"] and r.s.world.owner_person == "p_owner"
+    r.s.stop()
+
+
+@pytest.mark.parametrize("payload, product, prices, floor, told", [
+    ({"product_id": "product-b", "new_price_cents": 70000, "new_rule": "Product B is $700/month."}, "product-b", {"price": 700, "pilot-add-on": 400}, 400000, 0),
+    ({"product_id": "product_b", "new_add_on_price_cents": 45000}, "product-b", {"price": 600, "pilot-add-on": 450}, 400000, 0),
+    ({"product_id": "product-a", "min_price_cents": 450000}, "product-a", {"pilot": 4500, "plan": 18000}, 450000, 0),
+    ({"new_rule": "The Product A pilot is now $4,500 instead of $4,000."}, "product-a", {"pilot": 4500, "plan": 18000}, 450000, 0),
+    ({"new_rule": "Discounts for product-a only on deals above $50,000."}, "product-a", {"pilot": 4000, "plan": 18000}, 400000, 0),
+    ({"new_rule": "The price is now $4,500."}, "product-a", {"pilot": 4000, "plan": 18000}, 400000, 1)])
+def test_an_owner_price_in_any_form_reaches_the_right_price(run, payload, product, prices, floor, told):
+    r = run()
+    r.item("deliver", {"event_id": "c", "kind": "owner.changed", "virtual_now": "2026-12-26T09:00:00Z", "payload": payload})
+    assert {x["id"]: x["amount"] for x in r.s.ex.r.get("product", product)["offer"]["prices"]} == prices
+    assert [a["min_price_cents"] for a in r.world.wrote("crm_apply_owner_policy")] == [floor]
+    assert r.s.ex.s.row("SELECT COUNT(*) n FROM outbox WHERE key='change-unclear:c'")["n"] == told
+
+
+def test_a_discounted_price_ends_with_the_price_it_was_made_from(run):
+    r = run()
+    r.s.ex.s.run("UPDATE prospects SET product='product-a' WHERE id='p1'")
+    approve_discount(r.s.ex, "p1", {"product": "product-a", "percent": 10}, "a1")
+    assert r.s.ex.p.check_text("Your pilot is 3,600 USD.", [], "p1", "conversation") == []
+    r.change()
+    assert r.s.ex.p.check_text("Your pilot is 3,600 USD.", [], "p1", "conversation")
+
+
+def test_a_decision_that_overtakes_its_request_is_applied_later(run):
+    r = run()
+    r.s.EARLY_S = 0.1
+    assert "kept" in r.item("deliver", {"event_id": "w", "kind": "approval.decided", "virtual_now": START,
+                                        "payload": {"approval_id": "ap-9", "decision": "approved"}})["summary"]
+    r.s.ex.s.set_meta("discount:ap-9", {"prospect": "p1", "percent": 10, "product": "product-a", "person": "p1_cto"})
+    end = time.time() + 6
+    while time.time() < end and r.s.ex.s.get_meta("early_decisions"):
+        time.sleep(0.05)
+    assert r.s.ex.s.row("SELECT COUNT(*) n FROM events WHERE id='decision:ap-9'")["n"] == 1
+    assert r.s.ex.s.get_meta("early_decisions") == {}
+
+
+def test_a_second_product_needs_their_own_words(run):
+    def agree(p):
+        return say(("pass_to_pilot", {"agreed_by": "p1_cto", "summary": "P", "product": p, "start_week": "week-2"}))
+    r = run({"reply": [agree("product-a"), agree("product-b"), say(), agree("product-b")],
+             "pilot_agreed": [say(("order_pilot", {"request_text": "x", "start_week": "week-2", "product": p, "price": q}))
+                              for p, q in (("product-a", "pilot"), ("product-b", "price"))]})
+    r.s.ex.s.run("UPDATE prospects SET product='product-a' WHERE id='p1'")  # a first choice makes the agent think again
+    r.mail("m1", "p1", "p1_cto", "Order Product A")
+    r.mail("m2", "p1", "p1_cto", "Thanks! Does the report come with it?")
+    assert [a["product_id"] for a in r.world.wrote("crm_submit_delivery_order")] == ["product-a"]
+    r.mail("m3", "p1", "p1_cto", "Please add product B too.")
+    assert [a["product_id"] for a in r.world.wrote("crm_submit_delivery_order")] == ["product-a", "product-b"]
+
+
+def test_an_order_that_is_being_built_makes_no_event(run):
+    r = run(order())
+    r.mail("m1", "p1", "p1_cto", "Order it.")
+    old = r.world.call
+    r.world.call = lambda t, a: {"ok": True, "data": {"response": {"status": "building"}}} if t == "crm_get_delivery_order" else old(t, a)
+    tick(r, "2026-12-24T09:00:00Z", "t")
+    assert not r.s.ex.s.row("SELECT 1 FROM events WHERE id LIKE 'status:%:building'")

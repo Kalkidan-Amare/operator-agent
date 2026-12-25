@@ -291,3 +291,15 @@ def test_a_slow_send_is_not_sent_again_by_the_flush(tmp_path):
     ex.drain()
     assert calls.count("msg:ev-m1:hana") == 1
     assert state(ex, "msg:ev-m1:hana") == "confirmed"
+
+
+@pytest.mark.parametrize("body, who", [
+    ("Let me be clear: we want the pilot in week 2.", None), ("Let me be direct, what does it cost?", None), ("Let us be.", "team"),
+    ("Do you handle our unsubscribe flow in the tests?", None), ("Does it help users to unsubscribe?", None),
+    ("Can users who want to unsubscribe do it in the app?", None), ("How do I unsubscribe?", "person"), ("I'd like to unsubscribe.", "person"),
+    ("Please unsubscribe us.", "team"), ("Hi. Unsubscribe please.", "person"), ("Unsubscribe me from this.", "person"),
+    ("We have no further contact in legal, so ask me.", None), ("Please don\u2019t contact us again.", "team"), ("Do not reach out again.", "person"),
+    ("If we don't reach out again by Friday, call me.", None), ("Please cease all communication.", "person"),
+    ("Not interested, please remove me.", "person"), ("Please remove me as the contact for billing, Ben does that.", None)])
+def test_opt_out_is_a_request_and_not_only_a_word(body, who):
+    assert opt_out(body) == who

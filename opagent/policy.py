@@ -18,13 +18,21 @@ ANSWERS = ("reply", "owner_decision", "discount_decided", "pilot_status", "pilot
 CLOSED = ("declined", "opted_out", "disqualified", "silent")
 
 OPT_OUT = re.compile(
-    r"\bunsubscribe\b|\b(?:leave|let) (?:me|us) (?:alone|be)\b|\b(?:take|remove|delete) (?:me|us|my (?:name|address|e-?mail)|"
+    r"\bunsubscribe (?:me|us|(?:my|our) (?:name|address|e-?mail|team|company|office)|from (?:your|(?:this|these|the) (?:mailing |e-?)?(?:list|mail)))|"
+    r"(?:^|[.!?\n])\s*(?:please,? )?unsubscribe(?:,? (?:please|now))*\s*(?=[.!\n]|$)|\bplease unsubscribe\b(?: (?:me|us)\b)?|"
+    r"\b(?:(?:i|we)(?:'d| would| do)?(?: also| just| now)? (?:want|like|need|wish) to|how (?:do|can) (?:i|we)) unsubscribe\b"
+    r"(?! (?!(?:me|us|from|now|please|immediately)\b)[a-z])|"
+    r"\bleave (?:me|us) (?:alone|be)\b|\blet (?:me|us) be\b(?= *(?:[.!,;\n]|$|please))|"
+    r"\b(?:stop|cease|end) (?:all|any|your|these|this|further) (?:further )?(?:communications?|contact|outreach|e-?mails?|mails?|messages)\b"
+    r"(?! (?:from|that|which|sent|to (?!me\b|us\b)))|"
+    r"(?<!\bwe )(?<!\bi )(?<!\bthey )\b(?:do not|don't|never) reach out\b(?= to (?:me|us)\b| again\b| any ?more\b| *(?:[.!,;\n]|$))|"
+    r"\bplease remove (?:me|us)\b(?= *(?:[.!\n]|$))|\b(?:take|remove|delete) (?:me|us|my (?:name|address|e-?mail)|"
     r"our (?:name|address|e-?mail)s?)\b.{0,30}\b(?:list|off|from|database|records)\b|"
     r"\b(?:stop|quit|cease) (?:e-?mailing|writing|contacting|messaging|sending)\b"
     r"(?! (?!(?:to )?(?:me|us|this|these|here|anyone|everyone|e-?mails?|mails?|messages?)\b|to (?:my|our)\b|"
     r"(?:please|now|immediately|at once)\b)[a-z])(?: (?:to )?(?:us|our|anyone|everyone)\b)?|"
     r"\b(?:do not|don't|never|please don't) (?:e-?mail|write|contact|message)(?: to)? (?:me|us|anyone|this)\b|"
-    r"\bno (?:more|further) (?:e-?mails?|messages|mails?|contact)\b|\bdo not want to (?:hear|be contacted)\b|"
+    r"\bno (?:more|further) (?:e-?mails?|messages|mails?|contact)\b(?! (?:in|at|for|person|details?|names?)\b)|\bdo not want to (?:hear|be contacted)\b|"
     r"\bdon't want to (?:hear|be contacted)\b|\bopt(?:ing)? (?:me|us|everyone|the team) out\b|\bopt(?:ing)?[ -]out (?:me|us)\b|"
     r"\b(?:want|wish|like|need|have|choose|decided) to opt[ -]?out\b(?! of (?!(?:your|this|these|those|all|any|the|further|future)\b"
     r".{0,20}\b(?:e-?mails?|mails?|messages?|list|contact|outreach|communications?)\b))|"
@@ -45,7 +53,7 @@ def strictest(*tiers: str) -> str:
 
 def opt_out(body: str, subject: str = "") -> str | None:
     """None, 'person' or 'team'. Read by code before any model sees the mail. Quoted lines (> ...) are ours."""
-    own = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">"))
+    own = "\n".join(line for line in body.splitlines() if not line.lstrip().startswith(">")).replace("\u2019", "'")
     m = OPT_OUT.search(own)
     if not m:
         first = own.strip().partition("\n")[0]

@@ -1,4 +1,6 @@
 import shutil
+import threading
+import time
 from pathlib import Path
 
 import pytest
@@ -6,6 +8,7 @@ import yaml
 
 from opagent.registry import Registry, RegistryError
 from opagent.store import Store
+from tests.fakes import build
 
 ROOT = Path(__file__).resolve().parent.parent
 LINE = [{"version": 1, "by": "owner", "why": "first", "at": "2026-12-23"}]
@@ -56,3 +59,25 @@ def test_transaction_rolls_back_whole(tmp_path):
                 s.set_meta("b", 2)
             1 / 0
     assert (s.get_meta("a"), s.get_meta("b")) == (None, None)
+
+
+def test_a_change_of_an_entry_and_a_transaction_that_reads_it_never_wait_for_each_other(tmp_path):
+    ex = build(tmp_path)
+    owner, done, inside = ex.r.owner()["id"], [], threading.Event()
+
+    def reader():
+        with ex.s.tx():
+            inside.set()
+            time.sleep(0.3)  # the other thread is in update() now
+            done.append(ex.r.owner()["id"])
+
+    def writer():
+        inside.wait(2)
+        ex.r.update("owner", owner, {"voice": "Plain."}, owner, "test")
+        done.append("changed")
+    both = [threading.Thread(target=f, daemon=True) for f in (reader, writer)]
+    for x in both:
+        x.start()
+    for x in both:
+        x.join(5)
+    assert done == [owner, "changed"]

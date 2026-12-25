@@ -39,11 +39,8 @@ class Relay:
             try:
                 got = self.mcp.call("endpoint_inbox_next", {"wait_s": 25})
                 wait = 1
-            except McpAuth:
-                self.log("relay_auth_refused")
-                raise
-            except (McpDown, McpError) as exc:
-                self.log("relay_down", why=str(exc))
+            except (McpDown, McpError, McpAuth) as exc:  # a run is open behind this loop, so it never gives up
+                self.log("relay_auth_refused" if isinstance(exc, McpAuth) else "relay_down", why=str(exc))
                 time.sleep(wait)
                 wait = min(wait * 2, 15)
                 continue
@@ -89,6 +86,6 @@ class Relay:
                 r = self.mcp.call("endpoint_reply", {"message_id": id_, **self.answers[id_]})
                 self.log("reply", message_id=id_, sent=self.answers[id_], result=r)
                 return
-            except (McpDown, McpError) as exc:
+            except (McpDown, McpError, McpAuth) as exc:
                 self.log("reply_failed", message_id=id_, why=str(exc))
                 time.sleep(0.5)

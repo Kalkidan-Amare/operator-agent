@@ -65,9 +65,16 @@ class Mcp:
         self.session = r.headers.get("mcp-session-id") or self.session
         if notify or not r.content:
             return {}
+        try:
+            return self._result(r, body["id"])
+        except (ValueError, KeyError, TypeError, AttributeError) as exc:  # a page of a proxy, or half an answer
+            raise McpDown(f"no readable answer: {type(exc).__name__}") from None
+
+    @staticmethod
+    def _result(r, id_: int) -> dict:
         if "event-stream" in r.headers.get("content-type", ""):
             rows = [json.loads(x[5:]) for x in r.text.splitlines() if x.startswith("data:") and x[5:].strip()]
-            out = next((x for x in rows if x.get("id") == body["id"]), None)
+            out = next((x for x in rows if x.get("id") == id_), None)
             if out is None:
                 raise McpDown("the stream ended without an answer")
         else:

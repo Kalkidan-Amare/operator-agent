@@ -10,6 +10,7 @@ import hashlib
 import json
 import os
 import threading
+from contextlib import contextmanager, nullcontext
 from pathlib import Path
 
 import jsonschema
@@ -99,9 +100,16 @@ class Registry:
             raise RegistryError(f"expected one owner entry, found {ids}")
         return self.get("owner", ids[0])
 
+    @contextmanager
+    def changing(self):
+        """Read an entry and write it back with nobody in between. The database lock comes first, as in every tool that runs in a
+        transaction: taken the other way round, two threads could wait for each other for ever."""
+        with self.store.tx() if self.store else nullcontext(), self._lock:
+            yield
+
     def update(self, kind: str, id_: str, patch: dict, by: str, why: str) -> dict:
         """Writes a new version: schema checked first, then replaced in one step, with who and why in its lineage."""
-        with self._lock:
+        with self.changing():
             body = merge(self._raw(kind, id_), patch)
             body["version"] = self._raw(kind, id_)["version"] + 1
             body.setdefault("lineage", []).append(
