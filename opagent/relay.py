@@ -1,0 +1,72 @@
+"""The door to Sim Hours: we connect out, take one item at a time from the inbox, answer it fast.
+
+An item that comes again (same message_id) gets the answer it got before.
+"""
+from __future__ import annotations
+
+import json
+import threading
+import time
+from datetime import datetime, timezone
+from pathlib import Path
+
+from .mcpclient import Mcp, McpAuth, McpDown, McpError, mask
+
+
+class Log:
+    def __init__(self, path):
+        self.path, self.lock = Path(path), threading.Lock()
+        self.path.parent.mkdir(parents=True, exist_ok=True)
+
+    def __call__(self, what: str, **data) -> None:
+        with self.lock, self.path.open("a") as f:
+            f.write(json.dumps({"at": datetime.now(timezone.utc).isoformat(timespec="milliseconds"), "what": what, **mask(data)},
+                               ensure_ascii=False, default=str) + "\n")
+
+
+class Relay:
+    def __init__(self, url: str, key: str, handle, log: Log):
+        self.mcp, self.handle, self.log = Mcp(url, {"Authorization": f"Bearer {key}"}), handle, log
+        self.answers: dict[str, dict] = {}
+        self.stop = threading.Event()
+
+    def loop(self) -> None:
+        wait = 1
+        while not self.stop.is_set():
+            try:
+                got = self.mcp.call("endpoint_inbox_next", {"wait_s": 25})
+                wait = 1
+            except McpAuth:
+                self.log("relay_auth_refused")
+                raise
+            except (McpDown, McpError) as exc:
+                self.log("relay_down", why=str(exc))
+                time.sleep(wait)
+                wait = min(wait * 2, 15)
+                continue
+            for item in self.items(got):
+                threading.Thread(target=self.one, args=(item,), daemon=True).start()
+
+    @staticmethod
+    def items(got: dict) -> list[dict]:
+        data = got.get("data", got) or {}
+        found = data.get("items") or data.get("item") or data.get("message") or (data if data.get("message_id") else [])
+        return found if isinstance(found, list) else [found]
+
+    def one(self, item: dict) -> None:
+        id_ = item.get("message_id")
+        self.log("item", item=item)
+        if id_ not in self.answers:
+            try:
+                self.answers[id_] = {"output": self.handle(item)}
+            except Exception as exc:  # the caller must get an answer, not silence
+                self.log("handler_failed", message_id=id_, why=f"{type(exc).__name__}: {exc}")
+                self.answers[id_] = {"error": {"code": "internal_error"}}
+        for _ in range(3):
+            try:
+                r = self.mcp.call("endpoint_reply", {"message_id": id_, **self.answers[id_]})
+                self.log("reply", message_id=id_, sent=self.answers[id_], result=r)
+                return
+            except (McpDown, McpError) as exc:
+                self.log("reply_failed", message_id=id_, why=str(exc))
+                time.sleep(0.5)
