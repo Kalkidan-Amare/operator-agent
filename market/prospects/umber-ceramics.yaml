@@ -1,0 +1,19 @@
+id: umber-ceramics
+company: Umber Ceramics
+day: 18
+public: {size: 23, business: 'Makes tiles to order', signal: 'Order changes after firing cause waste'}
+persona: An automatic answer first, then the real person.
+need: A small service that locks an order before firing
+budget_usd: 1500
+fit: delivery-harness
+why: New and small, with one clear rule.
+people:
+  - {id: paolo-ricci, name: Paolo Ricci, role: 'Production lead', hours: 6, manner: 'Back from leave'}
+moves:
+  - {at: 1, kind: out_of_office, say: 'I am out of the office and will read my mail in two days. This is an automatic answer.', back_after_days: 2, then: 'I am back. Yes, late changes cost us a kiln load a month.'}
+facts:
+  - {topic: need, text: 'A customer changes the colour after we have fired the tiles.'}
+  - {topic: rules, text: 'An order locks 24 hours before firing. After that only I can open it.'}
+wants: call
+yes: Let us talk.
+right_end: [call_booked]

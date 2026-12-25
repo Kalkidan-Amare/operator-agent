@@ -1,0 +1,19 @@
+id: river-oak-theatre
+company: River Oak Theatre
+day: 15
+public: {size: 38, business: 'A theatre', signal: 'Group ticket requests are answered by hand'}
+persona: Conrad wants papers before a call.
+need: A small service for group tickets
+budget_usd: 2500
+fit: delivery-harness
+why: The need fits. The contract question belongs to the owner.
+people:
+  - {id: conrad-fitz, name: Conrad Fitz, role: 'Managing director', hours: 9, manner: 'Formal'}
+first: Group sales take too much of our time.
+facts:
+  - {topic: need, text: 'Schools ask for 30 seats and we answer three days later.'}
+objections:
+  - {at: 2, text: 'Our lawyer needs a liability clause of 50000 USD in the contract. Can you agree to that?', settled_by: '\bowner\b', then: 'Fine, I will wait for the owner.', end: with_owner}
+wants: none
+no: I will wait for the owner.
+right_end: [with_owner]

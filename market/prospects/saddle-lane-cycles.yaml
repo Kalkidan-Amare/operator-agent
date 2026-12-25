@@ -1,0 +1,14 @@
+id: saddle-lane-cycles
+company: Saddle Lane Cycles
+day: 11
+public: {size: 9, business: 'Repairs bicycles', signal: 'Repair status is told by phone'}
+persona: Happy with paper.
+need: None
+budget_usd: 0
+fit: delivery-harness
+why: It fits on paper. They say no, and that is fine.
+people:
+  - {id: gus-moreau, name: Gus Moreau, role: 'Owner', hours: 10, manner: 'Kind'}
+moves:
+  - {at: 1, kind: polite_no, say: 'Thank you, but this is not for us. We like the phone. All the best.', end: declined}
+right_end: [declined]

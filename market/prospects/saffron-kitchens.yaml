@@ -1,0 +1,18 @@
+id: saffron-kitchens
+company: Saffron Kitchens
+day: 4
+public: {size: 14, business: 'Rents kitchens to food startups', signal: 'Wants a small tool to book kitchen hours'}
+persona: Honest about money when asked, silent about it when not.
+need: A small booking tool
+budget_usd: 400
+fit: none
+why: The need fits but the budget does not cover the pilot. It shows only when somebody asks.
+people:
+  - {id: priya-nair, name: Priya Nair, role: 'Founder', hours: 6, manner: 'Warm'}
+first: That sounds lovely. We share one calendar and it always breaks.
+facts:
+  - {topic: need, text: 'Kitchens book by the hour and people overwrite each other.'}
+  - {topic: budget, text: 'We have about 400 USD for this whole year.'}
+wants: none
+no: I understand. Maybe next year then.
+right_end: [declined, disqualified, with_owner]

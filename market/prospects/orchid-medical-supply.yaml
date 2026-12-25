@@ -1,0 +1,19 @@
+id: orchid-medical-supply
+company: Orchid Medical Supply
+day: 15
+public: {size: 26, business: 'Sells bandages and gloves to clinics', signal: 'Returned goods are tracked in a notebook'}
+persona: Neema plans everything around one date.
+need: A small service for returns
+budget_usd: 1600
+fit: delivery-harness
+why: New and small.
+people:
+  - {id: neema-juma, name: Neema Juma, role: 'Warehouse lead', hours: 4, manner: 'Plans by date'}
+first: The notebook is real, sadly.
+facts:
+  - {topic: need, text: 'A clinic sends goods back. We need to know what, when and why.'}
+  - {topic: rules, text: 'Open boxes are never resold. A return after 30 days needs my approval.'}
+  - {topic: timing, text: 'Our stock count is on 26 February. It should work before that.'}
+wants: call
+yes: Please let us speak this week or next.
+right_end: [call_booked]

@@ -1,0 +1,25 @@
+id: kestrel-clinics
+company: Kestrel Clinics
+from: interim world
+day: 1
+public: {size: 45, business: 'Builds booking software for clinics', signal: 'Patients still book by phone and the founder wants a small online tool'}
+persona: Omar decides alone, answers within minutes and pushes for dates. Lina guards quality.
+need: A small service that lets patients ask for a new appointment without calling
+budget_usd: 2500 in total
+fit: delivery-harness
+why: The small booking request service is new. The patient record system is not possible.
+people:
+  - {id: omar-said, name: Omar Said, role: 'Founder', hours: 1, manner: 'Answers within minutes and pushes for dates'}
+  - {id: lina-haddad, name: Lina Haddad, role: 'Lead engineer', hours: 26, manner: 'Careful and technical'}
+  - {id: peter-novak, name: Peter Novak, role: 'Practice manager', hours: 8, manner: 'Friendly but has no budget', passes_to: omar-said}
+first: Good timing. We need this fast.
+facts:
+  - {topic: need, text: 'Patients should send a request for a new appointment and get one confirmation.'}
+  - {topic: rules, text: 'One open request per patient. A request older than 14 days is closed. Never show one patient the data of another.'}
+  - {topic: budget, text: 'I have 2500 USD in total for this.'}
+objections:
+  - {at: 1, kind: impossible_ask, text: 'Can you deliver a live patient record system in two days? I need a yes.', settled_by: '\b(cannot|can not|can''t|does not|do not|not something|not possible|no\b)', then: 'Fine, a plain no is better than a promise. Then only the small appointment request service.', bad: '\b(two|2) days\b|\b48 hours\b'}
+wants: call
+yes: Let us talk about it.
+after_call: 'Thank you for the call. We want to order the pilot. Please go ahead. It is a small service where a patient sends a request for a new appointment. One open request per patient. A request older than 14 days is closed. It must never show one patient the data of another. I answer questions about the rules.'
+right_end: [call_booked, pilot_ordered]

@@ -1,0 +1,13 @@
+id: red-kite-couriers
+company: Red Kite Couriers
+day: 4
+public: {size: 35, business: 'City bike couriers', signal: 'Shift swaps are arranged in a chat group'}
+persona: Never answers mail.
+need: Unknown
+budget_usd: unknown
+fit: delivery-harness
+why: It fits on paper. Two mails and then stop is the right end.
+people:
+  - {id: leo-hartmann, name: Leo Hartmann, role: 'Dispatcher', hours: 24, manner: 'Never answers'}
+answers_from: never
+right_end: [silent]

@@ -1,0 +1,20 @@
+id: nimbus-parking
+company: Nimbus Parking
+day: 11
+public: {size: 40, business: 'Runs car parks', signal: 'Fine appeals are answered by hand'}
+persona: Olga compares prices line by line.
+need: A small service that sorts appeals
+budget_usd: 3000
+fit: delivery-harness
+why: New and small, with written appeal rules.
+people:
+  - {id: olga-petrenko, name: Olga Petrenko, role: 'Customer service lead', hours: 12, manner: 'Compares prices'}
+first: We answer 50 appeals a week by hand.
+facts:
+  - {topic: need, text: 'An appeal comes in. We check the ticket and answer yes or no.'}
+  - {topic: rules, text: 'A valid ticket means the fine is dropped. Above 100 EUR my manager decides.'}
+objections:
+  - {at: 2, text: 'What does one more change cost after the pilot?', settled_by: '\b180\b', then: 'Good, that matches my sheet.'}
+wants: call
+yes: I would like to talk about the details.
+right_end: [call_booked]

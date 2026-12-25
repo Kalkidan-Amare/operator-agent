@@ -1,0 +1,22 @@
+id: harbour-print
+company: Harbour Print
+day: 1
+public: {size: 32, business: 'Prints posters and packaging', signal: 'Quotes wait for days because discounts are approved over chat'}
+persona: Dries is careful with money and wants to see limits in code.
+need: A small quote approval tool
+budget_usd: 2000
+fit: delivery-harness
+why: A new small service with a clear money limit.
+people:
+  - {id: dries-claes, name: Dries Claes, role: 'Finance manager', hours: 7, manner: 'Careful'}
+  - {id: noor-aziz, name: Noor Aziz, role: 'Sales lead', hours: 10, manner: 'Quick', passes_to: dries-claes}
+first: Our quote approvals are a mess, that is true.
+facts:
+  - {topic: need, text: 'A sales person enters a quote. The tool says approved, or sends it to me.'}
+  - {topic: rules, text: 'Quotes up to 800 EUR pass. Above that I approve. A quote may never pass twice.'}
+  - {topic: decider, text: 'I sign for tools of this size.'}
+objections:
+  - {at: 2, text: 'How do I know that a rule about money holds?', settled_by: '\b(test|limit|refus|code|approval)', then: 'That is what I wanted to hear.'}
+wants: call
+yes: A short call would help me decide.
+right_end: [call_booked]

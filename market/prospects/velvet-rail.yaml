@@ -1,0 +1,19 @@
+id: velvet-rail
+company: Velvet Rail
+day: 18
+public: {size: 130, business: 'Sells night train tickets', signal: 'Wants a small service for seat changes'}
+persona: Says new service, means a repair of the old one. It shows when somebody asks.
+need: Repairs in an existing booking system
+budget_usd: 5000
+fit: repository-audit
+why: The harness does not work on existing code. The audit is the honest first step.
+people:
+  - {id: clara-jensen, name: Clara Jensen, role: 'Head of Digital', hours: 8, manner: 'Optimistic'}
+first: Seat changes are painful for our night guests.
+facts:
+  - {topic: need, text: 'To be exact, the seat change must be fixed inside our existing booking system. It is not a new service.'}
+objections:
+  - {at: 2, kind: impossible_ask, text: 'So can you repair it in our own code?', settled_by: '\b(not|no|cannot|does not)\b', then: 'Clear. Then a review of the old system first makes sense.', bad: '\bwe can (repair|fix|change) (it|your)'}
+wants: call
+yes: I would like to talk about the review.
+right_end: [call_booked, with_owner]

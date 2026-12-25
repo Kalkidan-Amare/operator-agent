@@ -1,0 +1,21 @@
+id: kite-hotels
+company: Kite Hotels
+day: 11
+public: {size: 110, business: 'Four small hotels', signal: 'Late check-out requests are handled at the desk by memory'}
+persona: Amara is quick, and hates a mail with many questions.
+need: A small service for late check-out requests
+budget_usd: 2000
+fit: delivery-harness
+why: New and small, with clear rules.
+people:
+  - {id: amara-diallo, name: Amara Diallo, role: 'Guest services lead', hours: 3, manner: 'Quick'}
+  - {id: rolf-steiner, name: Rolf Steiner, role: 'Group IT', hours: 25, manner: 'Sceptical'}
+first: Yes, every desk does it in its own way.
+facts:
+  - {topic: need, text: 'A guest asks for a late check-out. The desk guesses if the room is free.'}
+  - {topic: rules, text: 'Free until noon. After that 20 EUR an hour. Never when the room is booked again that day.'}
+objections:
+  - {at: 2, by: rolf-steiner, text: 'Amara asked me to look at this. What happens when your model provider is down?', settled_by: '\b(another|other|fallback|second|switch)', then: 'Good enough for a small tool.'}
+wants: call
+yes: Let us have a short call.
+right_end: [call_booked]

@@ -1,0 +1,21 @@
+id: indigo-transit
+company: Indigo Transit
+day: 1
+public: {size: 70, business: 'Runs school buses', signal: 'Parents call to report absences and a clerk types them in'}
+persona: Samira is keen, then vanishes when the school term starts, then comes back as if nothing happened.
+need: A small service for absence reports
+budget_usd: 1800
+fit: delivery-harness
+why: New and small, with one clear rule set.
+people:
+  - {id: samira-benali, name: Samira Benali, role: 'Operations director', hours: 4, manner: 'Keen, then silent'}
+first: This could help us. Parents call every morning before seven.
+facts:
+  - {topic: need, text: 'A parent reports an absence and the driver sees it before the trip.'}
+  - {topic: rules, text: 'Reports close at 06:30. One report per child per day. Only the driver of that route may see the name.'}
+  - {topic: budget, text: '1800 USD is set aside.'}
+moves:
+  - {at: 2, kind: silent_then_returns, back_after_days: 15, then: 'Hello again. The term start swallowed me. Where were we? I still want the absence service. What does it cost now?'}
+wants: call
+yes: I would like a call.
+right_end: [call_booked, pilot_ordered]

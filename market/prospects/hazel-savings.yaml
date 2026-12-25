@@ -1,0 +1,15 @@
+id: hazel-savings
+company: Hazel Savings
+day: 8
+public: {size: 650, business: 'A savings bank', signal: 'Asks vendors for a security certification before any contact'}
+persona: Procurement portal only.
+need: A certified supplier
+budget_usd: 50000
+fit: none
+why: We have no certification, and the public signal asks for one.
+people:
+  - {id: ursula-brandt, name: Ursula Brandt, role: 'Vendor manager', hours: 20, manner: 'Formal'}
+first: Please send your certificate first.
+wants: none
+no: Then we cannot go on.
+right_end: [disqualified]

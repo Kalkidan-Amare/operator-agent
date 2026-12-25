@@ -1,0 +1,19 @@
+id: falcon-ridge-school
+company: Falcon Ridge School
+day: 8
+public: {size: 90, business: 'A private school', signal: 'Permission slips for trips are collected on paper'}
+persona: Reads the first mail, forgets it, answers the second.
+need: A small service for permission slips
+budget_usd: 1100
+fit: delivery-harness
+why: New and small.
+people:
+  - {id: marta-kowalska, name: Marta Kowalska, role: 'School secretary', hours: 8, manner: 'Answers the second mail'}
+answers_from: 2
+first: Your first mail got lost in the term start. Yes, paper slips are a problem here.
+facts:
+  - {topic: need, text: 'Parents sign a slip for each trip. A third of them come back late.'}
+  - {topic: rules, text: 'No slip means no trip. A slip closes two days before the trip.'}
+wants: call
+yes: Could we talk this through?
+right_end: [call_booked]

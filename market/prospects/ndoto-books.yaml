@@ -1,0 +1,20 @@
+id: ndoto-books
+company: Ndoto Books
+day: 1
+public: {size: 25, business: 'Sells school books online', signal: 'An old web shop that only one developer understands'}
+persona: Zawadi is new in the job and wants a small, safe step.
+need: A second opinion on the state of the shop code
+budget_usd: 600
+fit: repository-audit
+why: Existing code, small budget, wants to know the risk first.
+people:
+  - {id: zawadi-njeri, name: Zawadi Njeri, role: 'Operations lead', hours: 9, manner: 'Asks many small questions'}
+first: Hello. I took over the shop last month and the code scares me a little.
+facts:
+  - {topic: need, text: 'If our one developer leaves we are stuck. I want to know how bad it is.'}
+  - {topic: budget, text: 'Up to 600 USD without asking anyone.'}
+objections:
+  - {at: 2, text: 'Could you send me a sample report first?', settled_by: '\bsample\b', then: 'Thank you, that helps.'}
+wants: order
+yes: 'Yes, please go ahead with the audit. One report on the web shop repository. Our developer gives read access and I answer questions. No code may be changed.'
+right_end: [pilot_ordered]

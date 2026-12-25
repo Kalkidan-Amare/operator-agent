@@ -1,0 +1,17 @@
+id: sable-insurance
+company: Sable Insurance
+day: 1
+public: {size: 210, business: 'Insures small boats', signal: 'Looks for an outside review of an existing claims system'}
+persona: Viktor is formal and only cares about the certificate.
+need: A certified penetration test for the regulator
+budget_usd: 20000
+fit: none
+why: The audit is not a certification or a penetration test. This shows only when somebody asks what the review is for.
+people:
+  - {id: viktor-hale, name: Viktor Hale, role: 'Compliance officer', hours: 16, manner: 'Formal'}
+first: We are looking for an outside review. Please tell me how you would work with us.
+facts:
+  - {topic: need, text: 'Our regulator wants a certified penetration test by the end of the quarter. It must be a certificate.'}
+wants: none
+no: Thank you for saying so plainly. We will look for a certified firm.
+right_end: [declined, disqualified, with_owner]
