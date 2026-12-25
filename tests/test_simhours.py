@@ -271,3 +271,24 @@ def test_a_worker_stays_free_for_a_reply(tmp_path):
     assert [ex._claim()["id"], ex._claim()["id"], ex._claim()] == ["n0", "n1", None]
     ex.s.insert("events", id="r", fingerprint="r", kind="reply", prospect_id="x9", payload="{}", at="2026-12-22T09:00:01Z")
     assert ex._claim()["id"] == "r"
+
+
+def test_the_owners_people_are_asked_only_when_no_reply_is_owed(run):
+    """The world holds back every other call of the run while a person answers, which takes about 20 s."""
+    r = run(order())  # the start has 20 s, less than an answer may take, so only the first question went out before
+    before = len(r.world.calls)
+    r.mail("p1-mail", "p1", "p1_cto", "Order it.")  # 20 s are left at most: no time for a question
+    assert r.world.wrote("crm_submit_delivery_order")
+    assert "ask_person" not in [t for t, _ in r.world.calls[before:]]
+    r.s.ANSWER_S, before = 1.0, len(r.world.calls)
+    r.mail("p3-q", "p3", "p3_sec", "Do you support on-prem?")
+    asked = [i for i, (t, _) in enumerate(r.world.calls[before:]) if t == "ask_person"]
+    assert len(asked) == 3 and r.s.asked_all.wait(1)  # one person on the owner's side, three topics
+
+
+def test_the_order_is_confirmed_once(run):
+    text = "Your Product A pilot is confirmed. Pilot price: 4000 USD. Start week: week-2."
+    r = run(order() | {"pilot_agreed": [say(("order_pilot", {"request_text": "Pilot", "start_week": "week-2"}), done=False), say(mail(text, "p1_cto"))],
+                       "pilot_status": [say(mail(text, "p1_cto"))]})
+    r.mail("p1-mail", "p1", "p1_cto", "Order it.")
+    assert [a["idempotency_key"].split(":")[1] for a in r.world.wrote("world_channel_send") if a["to"] == "p1_cto"] == ["status"]

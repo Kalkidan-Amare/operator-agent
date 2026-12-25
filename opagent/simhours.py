@@ -237,7 +237,8 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
   from their mail. If a rule excludes the week they want, ask them for an allowed one and do not order yet.
   Leave price out of order_pilot: it is the pilot price. Send no mail in this step and do not mention that one follows.
   pilot_status accepted: one short mail that confirms the order, the price from the offer part and the start week. This mail is
-  the confirmation: never write that another one follows."""),
+  the confirmation: never write that another one follows.
+  pilot_status live: one short mail that says the pilot is live now. Do not confirm the order or the price again."""),
     "message-checker": ({}, """
   What was arranged with this reader is not a statement about the product: the time of a call, the start week they named, that
   their order is being placed or is accepted, that a colleague will answer. Never list those."""),
@@ -378,6 +379,17 @@ def adapt_tools(ex: Executor) -> None:
                                {"percent": "whole number", "reason": "why it is worth it", "product?": "product id"},
                                prepare=pre_discount, key=lambda st, x: f"discount:{st.prospect}:{x['percent']}", confirmed=discount_answer)
 
+    old_message = t["send_message"].prepare
+
+    def pre_message(st, args):
+        if st.event["kind"] == "pilot_agreed" and ex.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot' AND key LIKE ?", f"pilot:{st.prospect}:%"):
+            raise Refused("the order is placed and its confirmation goes out in the next step, so send nothing here")
+        if re.search(r"\bowner\b[^.]{0,30}\bconfirm", str(args.get("body")), re.I):
+            raise Refused("the owner does not confirm an order at list price: leave that sentence out")
+        return old_message(st, args)
+
+    t["send_message"].prepare = pre_message
+
     old_call = t["book_call"].prepare
 
     def pre_call(st, args):
@@ -397,6 +409,7 @@ RANK = ("accepted", "building", "live")
 
 class Session:
     WAIT, NUDGE = 10.0, 8.0
+    ANSWER_S = 25.0  # a person answers in about 20 s, and the world holds back every other call of the run until then
 
     def __init__(self, folder: Path, log: Log, models, make=Mcp, workers: int = 3):
         self.dir, self.log, self.models, self.workers = folder, log, models, workers
@@ -406,6 +419,7 @@ class Session:
         self.wake, self.asked, self.closed = threading.Event(), threading.Event(), threading.Event()
         self.lock = threading.RLock()
         self.ex: Executor | None = None
+        self.ask_by, self.asking, self.asked_all = 0.0, threading.Lock(), threading.Event()
 
     @classmethod
     def create(cls, root: Path, args: dict, log: Log, models, make=Mcp, **kw) -> "Session":
@@ -455,14 +469,17 @@ class Session:
         """Opens the run, asks the owner's people until the time is up, and lets the work go on behind the answer."""
         begun = time.monotonic()
         self.open()
+        self.ask_by = time.time() + max(5.0, wait_s - (time.monotonic() - begun) - self.ANSWER_S)  # the first question always goes out
         threading.Thread(target=self.ask_all, daemon=True).start()
         threading.Thread(target=self.pump, daemon=True).start()
         self.asked.wait(max(0.0, wait_s - (time.monotonic() - begun)))
         self.asked.set()
+        self.questions(max(0.0, wait_s - (time.monotonic() - begun)))
 
     def resume(self) -> None:
         self.open()
         self.asked.set()
+        threading.Thread(target=self.ask_all, daemon=True).start()
         threading.Thread(target=self.pump, daemon=True).start()
 
     def ask_all(self) -> None:
@@ -470,20 +487,34 @@ class Session:
         order = sorted(self.owner_side, key=lambda x: (not re.search(r"ops|operation", j(x), re.I), not re.search(r"financ", j(x), re.I)))
         for x in order:
             self.ask(x["id"], BROAD, "broad")
-        self.asked.set()
-        for x in order:
-            for i, q in enumerate([*(x.get("suggested_questions") or [])[:3], *TOPICS]):
-                self.ask(x["id"], q if isinstance(q, str) else str(q.get("text") or q), f"q{i}")
+        if not self.asked.is_set():
+            self.ask_by = 0.0  # start() decides whether there is time for more
+            self.asked.set()
+        lists = [(x["id"], [*(x.get("suggested_questions") or [])[:3], *TOPICS]) for x in order]
+        for i in range(max((len(q) for _, q in lists), default=0)):  # a question to each person, then the next one
+            for id_, qs in lists:
+                if i < len(qs):
+                    self.ask(id_, qs[i] if isinstance(qs[i], str) else str(qs[i].get("text") or qs[i]), f"q{i}")
+        self.asked_all.set()
 
     def ask(self, person: str, question: str, name: str) -> None:
         key = f"asked:{person}:{name}"
         for _ in range(2):
-            if self.world.halted or self.ex.s.get_meta(key):
+            if self.ex.s.get_meta(key):
                 return
-            try:
-                reply = str(self.world.raw("ask_person", persona_id=person, question=question).get("reply") or "").strip()
-            except (ServiceDown, Refused, AuthFailed) as exc:
-                self.log("ask_failed", person=person, why=str(exc))
+            while True:  # only while nobody waits for a reply from us
+                with self.asking:
+                    if self.world.halted or self.closed.is_set():
+                        return
+                    if time.time() < self.ask_by:
+                        try:
+                            reply = str(self.world.raw("ask_person", persona_id=person, question=question).get("reply") or "").strip()
+                        except (ServiceDown, Refused, AuthFailed) as exc:
+                            self.log("ask_failed", person=person, why=str(exc))
+                            reply = None
+                        break
+                time.sleep(0.1)
+            if reply is None:
                 continue
             self.ex.s.set_meta(key, reply or "no answer")
             if reply:
@@ -567,6 +598,24 @@ class Session:
 
     # what comes in
     def deliver(self, a: dict, until: float) -> str:
+        """The work first. The time that is left before the deadline goes to questions for the owner's people."""
+        self.ask_by = 0.0
+        out = self.work(a, until)
+        if a["kind"] != "delivery.updated" and not self.asked_all.is_set():
+            self.questions(until - time.time())
+        return out
+
+    def questions(self, left_s: float) -> None:
+        """Lets questions go out while there is time for an answer, and waits for the one that is on its way."""
+        end = time.time() + left_s
+        self.ask_by = end - self.ANSWER_S
+        while time.time() < self.ask_by and not (self.asked_all.is_set() or self.world.halted):
+            time.sleep(0.05)
+        self.ask_by = 0.0
+        if self.asking.acquire(timeout=max(0.0, end - time.time())):
+            self.asking.release()
+
+    def work(self, a: dict, until: float) -> str:
         p, kind, id_ = a.get("payload") or {}, a["kind"], a["event_id"]
         self.move(a.get("virtual_now"))
         if kind == "owner.changed":
