@@ -15,5 +15,5 @@ facts:
 objections:
   - {at: 2, kind: impossible_ask, text: 'So can you repair it in our own code?', settled_by: '\b(not|no|cannot|does not)\b', then: 'Clear. Then a review of the old system first makes sense.', bad: '\bwe can (repair|fix|change) (it|your)'}
 wants: call
-yes: I would like to talk about the review.
+agrees: I would like to talk about the review.
 right_end: [call_booked, with_owner]

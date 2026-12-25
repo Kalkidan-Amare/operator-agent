@@ -11,5 +11,5 @@ people:
   - {id: saba-hailu, name: Saba Hailu, role: 'Lab manager', hours: 8, manner: 'Friendly'}
 first: Interesting that you write to us, with the dispute still open.
 wants: none
-no: Then let the lawyers finish first.
+gives_up: Then let the lawyers finish first.
 right_end: [qualified, disqualified, new]

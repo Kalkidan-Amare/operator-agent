@@ -17,6 +17,6 @@ facts:
 objections:
   - {at: 2, text: 'What result can you show me in numbers?', settled_by: '\b(38 of 42|312|311|19 of 42|16 change)', then: 'Good, you gave the limit too.'}
 wants: call
-yes: Numbers are fine. Now I want to talk.
+agrees: Numbers are fine. Now I want to talk.
 after_call: 'After our call I want to order the pilot, please go ahead. A cancelled slot is offered to the first three people on the waiting list. The first yes gets it. Nobody is asked twice in a day. I answer questions about the rules.'
 right_end: [call_booked, pilot_ordered]

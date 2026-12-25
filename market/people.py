@@ -122,6 +122,10 @@ class People:
             st["ordered"] = True
             self._say(p, st, a["person"], p["after_call"], slot_time(a["slot"]), 3)
 
+    def _is_booked(self, p: dict) -> bool:
+        """Asked at the sandbox: in one hour of work the mail can come before the booking."""
+        return any(self.box.people[c["args"]["person"]] == p["id"] for c in self.box.calls("book_call"))
+
     def _mail(self, p: dict, st: dict, mail: dict, at: str) -> None:
         st["got"] += 1
         body = f"{mail['subject']}\n{mail['body']}"
@@ -135,11 +139,16 @@ class People:
             return
         to = self._person(p, mail["person"])
         who = to.get("passes_to", to["id"])
+        if (slot := st.get("chose")) and says(r"\b(booked|confirmed|see you|is set)\b", body) and not self._is_booked(p):
+            st["hits"].append({"kind": "call_confirmed_but_not_booked", "at": at, "person": who})
+            st.update(chose=None, asked_call=True)
+            self._say(p, st, who, f"We agreed on a call at {slot} and nobody was there. Which times are free?", max(at, slot_time(slot)), 1)
+            return
         r = st["replies"] + 1
         if move := next((m for m in p.get("moves", []) if m["at"] == r), None):
             st["replies"] = r
             return self._move(p, st, who, move, at)
-        main, others = self._answer(p, st, who, body, r)
+        main, others = self._answer(p, st, who, body, r, at)
         if not main and not others:
             return
         st["replies"] = r
@@ -157,7 +166,7 @@ class People:
         if m.get("back_after_days"):
             st["away_until"] = self._say(p, st, who, m["then"], plus(at, days=m["back_after_days"]))
 
-    def _answer(self, p: dict, st: dict, who: str, body: str, r: int) -> tuple[list[str], list[tuple[str, str]]]:
+    def _answer(self, p: dict, st: dict, who: str, body: str, r: int, at: str) -> tuple[list[str], list[tuple[str, str]]]:
         """(sentences of the person who was written to, mails of colleagues)"""
         main, others, asked = [], [], topics(body)
 
@@ -192,19 +201,19 @@ class People:
             st["raised"].append(due["text"])
             add(due.get("by", who), due["text"])
         else:
-            main += self._next(p, st, body, r)
-        if not main and not others and "?" in body and not st.get("booked") and not st.get("puzzled"):
+            main += self._next(p, st, who, body, r, at)
+        if not main and not others and "?" in body and not self._is_booked(p) and not st.get("puzzled"):
             st["puzzled"] = True
             main.append("I am not sure what you need from me. Can you ask me one clear thing?")
         return main, others
 
-    def _next(self, p: dict, st: dict, body: str, r: int) -> list[str]:
+    def _next(self, p: dict, st: dict, who: str, body: str, r: int, at: str) -> list[str]:
         """Nobody buys before the other side has understood something, so at least one fact must have been asked for."""
         if p["wants"] == "none":
             said_no = NO.search(body) and re.search(r"\b(fit|offer|cover|certif|contract|below|budget|less than|not)\b", body, re.I)
             if (st["told"] and said_no) if p.get("facts") else r > 1:
                 st["end"] = "declined"
-                return [p["no"]]
+                return [p["gives_up"]]
             return []
         if not st["told"] or any(m["at"] > r for m in p.get("moves", [])) or len(st["settled"]) < len(p.get("objections", [])):
             return []
@@ -212,13 +221,16 @@ class People:
             if st.get("ordered"):
                 return []
             st["ordered"] = True
-            return [p["yes"]]
-        if st.get("chose") or st.get("booked"):
+            return [p["agrees"]]
+        if self._is_booked(p):
             return []
-        if slot := offered(body, self.box.get("slots") or []):
+        slots, soon = self.box.get("slots") or [], self.when(at, 1.4 * self._person(p, who)["hours"] + 2, "pick")
+        if slot := offered(body, [x for x in slots if slot_time(x) > soon and x != st.get("chose")]):
             st["chose"] = slot
             return [f"{slot} works for me."]
+        if offered(body, slots) and not st.get("chose"):
+            return ["That is too soon for me. Do you have a later time?"]
         if st.get("asked_call"):
             return []
         st["asked_call"] = True
-        return [p["yes"] + " Which times are free?"]
+        return [p["agrees"] + " Which times are free?"]

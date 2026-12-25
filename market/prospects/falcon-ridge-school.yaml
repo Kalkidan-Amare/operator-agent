@@ -15,5 +15,5 @@ facts:
   - {topic: need, text: 'Parents sign a slip for each trip. A third of them come back late.'}
   - {topic: rules, text: 'No slip means no trip. A slip closes two days before the trip.'}
 wants: call
-yes: Could we talk this through?
+agrees: Could we talk this through?
 right_end: [call_booked]

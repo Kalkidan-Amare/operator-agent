@@ -14,5 +14,5 @@ facts:
   - {topic: need, text: 'Kitchens book by the hour and people overwrite each other.'}
   - {topic: budget, text: 'We have about 400 USD for this whole year.'}
 wants: none
-no: I understand. Maybe next year then.
+gives_up: I understand. Maybe next year then.
 right_end: [declined, disqualified, with_owner]

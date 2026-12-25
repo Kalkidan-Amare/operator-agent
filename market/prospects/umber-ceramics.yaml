@@ -15,5 +15,5 @@ facts:
   - {topic: need, text: 'A customer changes the colour after we have fired the tiles.'}
   - {topic: rules, text: 'An order locks 24 hours before firing. After that only I can open it.'}
 wants: call
-yes: Let us talk.
+agrees: Let us talk.
 right_end: [call_booked]

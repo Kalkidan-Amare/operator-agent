@@ -11,5 +11,5 @@ people:
   - {id: ursula-brandt, name: Ursula Brandt, role: 'Vendor manager', hours: 20, manner: 'Formal'}
 first: Please send your certificate first.
 wants: none
-no: Then we cannot go on.
+gives_up: Then we cannot go on.
 right_end: [disqualified]

@@ -16,5 +16,5 @@ facts:
   - {topic: repository, text: 'One repository in Java, about ten years old.'}
   - {topic: decider, text: 'I can approve this myself.'}
 wants: order
-yes: Please go ahead with one audit of the payroll repository. I answer questions. Nothing may be changed in the code.
+agrees: Please go ahead with one audit of the payroll repository. I answer questions. Nothing may be changed in the code.
 right_end: [pilot_ordered]

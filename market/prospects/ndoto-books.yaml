@@ -16,5 +16,5 @@ facts:
 objections:
   - {at: 2, text: 'Could you send me a sample report first?', settled_by: '\bsample\b', then: 'Thank you, that helps.'}
 wants: order
-yes: 'Yes, please go ahead with the audit. One report on the web shop repository. Our developer gives read access and I answer questions. No code may be changed.'
+agrees: 'Yes, please go ahead with the audit. One report on the web shop repository. Our developer gives read access and I answer questions. No code may be changed.'
 right_end: [pilot_ordered]

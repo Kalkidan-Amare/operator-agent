@@ -16,5 +16,5 @@ facts:
 objections:
   - {at: 2, text: 'What does one more change cost after the pilot?', settled_by: '\b180\b', then: 'Good, that matches my sheet.'}
 wants: call
-yes: I would like to talk about the details.
+agrees: I would like to talk about the details.
 right_end: [call_booked]

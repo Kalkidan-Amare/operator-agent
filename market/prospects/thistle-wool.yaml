@@ -1,6 +1,6 @@
 id: thistle-wool
 company: Thistle Wool
-day: 15
+day: 16
 public: {size: 19, business: 'Sells knitting wool', signal: 'Colour lots are matched by hand'}
 persona: Never answers.
 need: Unknown

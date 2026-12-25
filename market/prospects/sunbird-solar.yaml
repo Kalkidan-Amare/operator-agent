@@ -1,6 +1,6 @@
 id: sunbird-solar
 company: Sunbird Solar
-day: 15
+day: 16
 public: {size: 65, business: 'Installs solar panels', signal: 'An existing planning tool with many small faults and no tests'}
 persona: Mateo reads the terms first.
 need: A list of what to fix first in the planning tool
@@ -16,5 +16,5 @@ facts:
 objections:
   - {at: 2, text: 'Is the report made by a person or by a machine?', settled_by: '\bperson\b', then: 'Good, that matters to us.'}
 wants: order
-yes: Yes, please go ahead with one audit of the planning tool repository. I answer questions. Do not change the code.
+agrees: Yes, please go ahead with one audit of the planning tool repository. I answer questions. Do not change the code.
 right_end: [pilot_ordered]

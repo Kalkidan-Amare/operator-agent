@@ -13,5 +13,5 @@ first: We are looking for an outside review. Please tell me how you would work w
 facts:
   - {topic: need, text: 'Our regulator wants a certified penetration test by the end of the quarter. It must be a certificate.'}
 wants: none
-no: Thank you for saying so plainly. We will look for a certified firm.
+gives_up: Thank you for saying so plainly. We will look for a certified firm.
 right_end: [declined, disqualified, with_owner]

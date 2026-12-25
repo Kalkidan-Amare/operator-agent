@@ -16,5 +16,5 @@ facts:
 objections:
   - {at: 2, text: 'What does one finding in your report look like?', settled_by: '\b(file|sample|page)', then: 'That is clear.'}
 wants: call
-yes: I would like to ask a few questions by phone first.
+agrees: I would like to ask a few questions by phone first.
 right_end: [call_booked]

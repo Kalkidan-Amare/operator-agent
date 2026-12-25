@@ -17,5 +17,5 @@ facts:
 objections:
   - {at: 2, by: rolf-steiner, text: 'Amara asked me to look at this. What happens when your model provider is down?', settled_by: '\b(another|other|fallback|second|switch)', then: 'Good enough for a small tool.'}
 wants: call
-yes: Let us have a short call.
+agrees: Let us have a short call.
 right_end: [call_booked]

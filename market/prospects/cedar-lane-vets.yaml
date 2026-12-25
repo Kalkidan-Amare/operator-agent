@@ -19,6 +19,6 @@ facts:
 objections:
   - {at: 2, text: 'Who has used this before us?', settled_by: '\b(no real customer|no customer|nobody|not yet|simulat)', then: 'Thank you for being straight about it. A small first step is fine with me.'}
 wants: call
-yes: I would like to talk it through.
+agrees: I would like to talk it through.
 after_call: 'Good call. We want to order the pilot, please go ahead. It sends one reminder 30 days before the yearly vaccine and one 7 days before. It must never remind for a pet that has died. I answer questions about the rules.'
 right_end: [call_booked, pilot_ordered]

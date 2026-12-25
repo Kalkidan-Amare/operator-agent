@@ -18,6 +18,6 @@ objections:
   - {at: 1, text: 'What stops yours from paying someone twice?', settled_by: '\b(once|one refund|test)', then: 'Clear, and you said it was a test. Good.'}
   - {at: 2, text: 'And what went wrong in your own runs?', settled_by: '\b(wrong|without approval|0 passed|not passed|no built|38 of 42|19 of 42|limit)', then: 'I trust people who tell me that.'}
 wants: call
-yes: I want to talk before I pay anything.
+agrees: I want to talk before I pay anything.
 after_call: 'The call was useful. We want to order the pilot, please go ahead. Rules: full refund when we cancel a trip, half when the guest cancels a day before. Above 300 USD I approve by hand. No guest may be paid twice. I answer the questions.'
 right_end: [call_booked, pilot_ordered]

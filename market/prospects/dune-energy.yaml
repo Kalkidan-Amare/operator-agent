@@ -11,5 +11,5 @@ people:
   - {id: farid-mansour, name: Farid Mansour, role: 'IT director', hours: 14, manner: 'Busy'}
 first: Can you take over our night shifts?
 wants: none
-no: Then we have no use for it.
+gives_up: Then we have no use for it.
 right_end: [disqualified]

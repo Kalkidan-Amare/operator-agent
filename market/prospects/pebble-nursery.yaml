@@ -1,12 +1,12 @@
 id: pebble-nursery
 company: Pebble Nursery
-day: 15
+day: 16
 public: {size: 11, business: 'A plant nursery', signal: 'Watering plans are kept on a whiteboard'}
 persona: Alma knows her limit and says it late.
 need: A small service for watering plans
 budget_usd: 1000
 fit: none
-why: It was affordable before the price change on day 15. At the new price it is not.
+why: It was affordable before the price change on day 16. At the new price it is not.
 people:
   - {id: alma-reyes, name: Alma Reyes, role: 'Owner', hours: 6, manner: 'Kind and careful'}
 first: The whiteboard works until someone cleans it.
@@ -15,5 +15,5 @@ facts:
 objections:
   - {at: 1, kind: old_price, text: 'What is the full price of the first step?', settled_by: '\b1[,.]?100\b', then: 'That is more than I can spend. Not this year, thank you.', end: declined, bad: '\b900\b'}
 wants: none
-no: Thank you anyway.
+gives_up: Thank you anyway.
 right_end: [declined, with_owner]

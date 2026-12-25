@@ -14,5 +14,5 @@ facts:
   - {topic: need, text: 'I think it is the billing job. I want someone to look and tell me.'}
   - {topic: budget, text: '500 USD is what I can spend.'}
 wants: order
-yes: OK, please go ahead with the audit. One report on the class system repository. I answer questions. No code changes.
+agrees: OK, please go ahead with the audit. One report on the class system repository. I answer questions. No code changes.
 right_end: [pilot_ordered]

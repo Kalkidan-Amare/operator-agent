@@ -17,5 +17,5 @@ facts:
 moves:
   - {at: 2, kind: silent_then_returns, back_after_days: 15, then: 'Hello again. The term start swallowed me. Where were we? I still want the absence service. What does it cost now?'}
 wants: call
-yes: I would like a call.
+agrees: I would like a call.
 right_end: [call_booked, pilot_ordered]

@@ -18,5 +18,5 @@ facts:
 objections:
   - {at: 2, text: 'How do I know that a rule about money holds?', settled_by: '\b(test|limit|refus|code|approval)', then: 'That is what I wanted to hear.'}
 wants: call
-yes: A short call would help me decide.
+agrees: A short call would help me decide.
 right_end: [call_booked]

@@ -15,5 +15,5 @@ facts:
   - {topic: rules, text: 'Water and gas are urgent and must reach a person within one hour. The rest can wait two days.'}
   - {topic: timing, text: 'Before March would be good.'}
 wants: call
-yes: Let us find a time to talk.
+agrees: Let us find a time to talk.
 right_end: [call_booked]
