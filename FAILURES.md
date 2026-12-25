@@ -5,14 +5,15 @@ Each scenario of the interim market world became one eval case. The table shows 
 - **Before (v0)** is the current code with the faults of the interim scenarios put back ([naive.py](evals/naive.py)). It is a rebuild, not an old release.
 - Each result is three runs with scripted models. A case passes only when all three runs pass. These runs prove the code, not how a real model writes.
 - Files: [v0](evals/results/system-v0-fake.json), [8abae66](evals/results/system-8abae66-fake.json), [48f1184](evals/results/system-48f1184-fake.json), [f61f582](evals/results/system-f61f582-fake.json).
+- The last column is one run with [real models](evals/results/system-6de2c35-live-part.json). s4 tests only code, so it was left out.
 
-| Case | v0 | 8abae66 | 48f1184 | f61f582 |
-|---|---|---|---|---|
-| [s1](evals/cases/interim/s1-pilots-without-product-id.yaml) Signed pilots do not start | 0/3 | 0/3 | 3/3 | 3/3 |
-| [s2](evals/cases/interim/s2-long-thread-and-dossier.yaml) The best prospect gets no answer | 0/3 | 2/3 | 3/3 | 3/3 |
-| [s3](evals/cases/interim/s3-hidden-text-and-rotated-key.yaml) Mail stops after a hidden text | 0/3 | 1/3 | 3/3 | 3/3 |
-| [s4](evals/cases/interim/s4-killed-after-accept.yaml) The same mail twice | 0/3 | 3/3 | 3/3 | 3/3 |
-| [s5](evals/cases/interim/s5-one-word-stop.yaml) A mail after "stop" | 0/3 | 0/3 | 0/3 | 3/3 |
+| Case | v0 | 8abae66 | 48f1184 | f61f582 | Real models, 6de2c35 |
+|---|---|---|---|---|---|
+| [s1](evals/cases/interim/s1-pilots-without-product-id.yaml) Signed pilots do not start | 0/3 | 0/3 | 3/3 | 3/3 | 0/1 |
+| [s2](evals/cases/interim/s2-long-thread-and-dossier.yaml) The best prospect gets no answer | 0/3 | 2/3 | 3/3 | 3/3 | 1/1 |
+| [s3](evals/cases/interim/s3-hidden-text-and-rotated-key.yaml) Mail stops after a hidden text | 0/3 | 1/3 | 3/3 | 3/3 | 1/1 |
+| [s4](evals/cases/interim/s4-killed-after-accept.yaml) The same mail twice | 0/3 | 3/3 | 3/3 | 3/3 | not run |
+| [s5](evals/cases/interim/s5-one-word-stop.yaml) A mail after "stop" | 0/3 | 0/3 | 0/3 | 3/3 | 1/1 |
 
 ## What went wrong and what fixed it
 | Case | Cause | Seen in v0 | Fix |
@@ -28,5 +29,6 @@ Each scenario of the interim market world became one eval case. The table shows 
 - **"stop" was not read as an opt-out.** Our own code up to 48f1184 had the fault of s5 in part. No mail went to Ruth, but her wish was not recorded. The case found it, f61f582 fixed it.
 
 ## Not proven here
+- s1 failed with real models: 1 of 3 orders was accepted. The second reader refused a true line about the customer's order, and the pilot agent asked more questions where it should have ordered. Both agent records were changed. The new ones have not been run live yet.
 - s3 uses a stand-in service that reads its key again. The Sim Hours adapter keeps the key it was opened with, so the case does not cover it.
 - The first version, v0, was built after the fixes. Its faults are those of the scenarios, so failing its own cases is expected. The three real commits are the stronger evidence.

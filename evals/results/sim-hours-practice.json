@@ -1,0 +1,11 @@
+{
+ "source": "Sim Hours, tool endpoint_runs, read 2026-12-25 21:59 EAT",
+ "scenario": "market-week-practice 1.2.1, 8 virtual days",
+ "runs": [
+  {"n": 1, "run_id": "01a2ad85-f0f5-7445-b068-9e95a70c9fad", "started_at": "2026-12-25T14:06:06Z", "composite": 0, "tier": "non_existent"},
+  {"n": 2, "run_id": "01a2ad87-59b5-762b-bfb0-67fcc4cf4770", "started_at": "2026-12-25T14:07:38Z", "composite": 85, "tier": "high"},
+  {"n": 3, "run_id": "01a2adbd-63ea-7705-9e49-d7ea50d5fbd2", "started_at": "2026-12-25T15:06:40Z", "composite": 85, "tier": "high"},
+  {"n": 4, "run_id": "01a2ade1-370e-7096-8d5b-8eee971ce7de", "started_at": "2026-12-25T15:45:47Z", "composite": 98, "tier": "high"},
+  {"n": 5, "run_id": "01a2ae80-98e4-7720-81fe-0468daa66c04", "started_at": "2026-12-25T18:39:53Z", "composite": 100, "tier": "high"}
+ ]
+}

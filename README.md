@@ -30,6 +30,7 @@ To play a Sim Hours run: put the relay key in `var/relay.key`, start `.venv/bin/
 | [opagent/](opagent) | The system |
 | [market/](market/README.md) | 34 made-up prospects, the owner's script and the runner of the sales week |
 | [evals/](evals/README.md), [FAILURES.md](FAILURES.md) | The cases, and the five interim scenarios before and after their fix |
+| [CLAIMS.md](CLAIMS.md) | What we claim, the known gaps, a note to the owner |
 | [evidence/](evidence) | The files behind each claim to a prospect |
 
 ## Framework and models
