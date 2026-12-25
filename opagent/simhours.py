@@ -198,6 +198,7 @@ RAISED_TO = re.compile(r"\b(?:goes|go|going|raised?|raises|increased?|increases|
 THRESHOLD = re.compile(r"\b(?:above|over|below|under|least|most|than|exceed\w*|worth|budgets?(?: of)?|up to)\s*$", re.I)  # "deals above $50,000"
 NEW_PRICE = re.compile(r"(?:\b(?:is|are|now|to|of|at|costs?|be|pilot|plan|add-on|price)(?: only| just)?|[=:]|"
                        rf"\bnot (?:US)?\$?(?:{N})(?: USD| dollars)?,? but|\bsell\b[^.$]*\b(?:pilots?|plans?|add-ons?) for)\s*$", re.I)
+NOT_TO_SELL = re.compile(r"\b(?:never|not|don't|can't|cannot|won't|no longer|if|unless|when)\b[^$]*\b(?:sell\b[^$]*\bfor|charge)\s*$", re.I)  # "never sell it for $3,500"
 CHARGE = re.compile(r"\bcharge\s*$", re.I)
 CHARGE_FOR = re.compile(r"\s*(?:USD |dollars )?for\b[^.$]*?\b(?:pilot add-on|pilot|plan|add-on)\b", re.I)
 # an amount without dollars where a price should stand: "the price is now 4,700", "\u20ac4,500"
@@ -211,15 +212,18 @@ def names(product: dict, text: str) -> bool:
     return bool(re.search(rf"(?<!\w)(?:{'|'.join(words)})(?!\w)", text, re.I))
 
 
+OTHER_TALK = r"(?!\s+(?:is|are|was|can|could|will|would|may|might|should|does|has|later|only|isn't|not)\b)"  # "we take A and B can wait"
+
+
 def names_in_list(product: dict, text: str, products: int) -> bool:
     """"products A and B", or "both products" when we sell exactly two."""
     if products == 2 and re.search(r"\bboth(?: (?:the )?(?:products|pilots)\b| of them\b|\s*(?:[.,!\n]|$)| (?:please|starting|to start|(?:for|from|in) week)\b)", text, re.I):
         return True
     text = re.sub(r"\bas well as\b", "and", text, flags=re.I)
     # "we want A and B": the letters alone, right after a verb that orders
-    text = re.sub(r"\b((?i:want|take|order|need|buy|start|get|with)) (?=[A-Z] ?(?:,|&|\+|and\b|plus\b) ?[A-Z]\b)", r"\1 products ", text)
+    text = re.sub(r"\b((?i:want|take|order|need|buy|start|get|with)) (?=[A-Z] ?(?:&|\+|and\b|plus\b) ?[A-Z]\b" + OTHER_TALK + ")", r"\1 products ", text)
     last = {product["id"].split("-")[-1].lower(), product["name"].split()[-1].lower()}  # product-b, Weekly Report
-    for m in re.finditer(r"\bproduct\s+\w+\s*(?:(?:,|&|\+)\s*(?:and\s+)?|\b(?:and|plus)\s+)(\w+)", text, re.I):  # "product A and B", nothing between
+    for m in re.finditer(r"\bproduct\s+\w+\s*(?:(?:&|\+)\s*|\b(?:and|plus)\s+)(\w+)\b" + OTHER_TALK, text, re.I):  # "product A and B", nothing between
         if m[1].lower() in last and m[1] != "a":
             return True
     for m in re.finditer(r"\b(?:products|both)\s+(\w+(?:(?:\s*(?:,|&|\+)\s*|\s+)(?:(?:and|plus)\s+)?(?:product\s+)?\w+)*)", text, re.I):
@@ -900,7 +904,7 @@ class Session:
                     before, charged = before + what[0], True
                 else:
                     charged = False
-                if NOT_A_PRICE.match(after) or NOT_A_PRICE_BEFORE.search(before):
+                if NOT_TO_SELL.search(sentence[start:m.start()].replace("\u2019", "'")) or NOT_A_PRICE.match(after) or NOT_A_PRICE_BEFORE.search(before):
                     unclear = True
                 elif OLD_PRICE.search(before) or THRESHOLD.search(before) and not RAISED_TO.search(before):
                     continue

@@ -650,7 +650,9 @@ A, B = {"pilot": 4000, "plan": 18000}, {"price": 600, "pilot-add-on": 400}
     ("The Product A pilot is now only $4,500.", {"pilot": 4500}, {}, 0), ("The Product A pilot is now US$4,500.", {"pilot": 4500}, {}, 0),
     ("The Product A pilot is not $4,000 but $4,500.", {"pilot": 4500}, {}, 0), ("The Product A pilot is no longer $4,000, it is $4,500.", {"pilot": 4500}, {}, 0),
     ("The Product A pilot price is now 4,700.", {}, {}, 1), ("The Product A pilot is now \u20ac4,500.", {}, {}, 1),
-    ("The Product A pilot is now 2 weeks long.", {}, {}, 0),
+    ("The Product A pilot is now 2 weeks long.", {}, {}, 0), ("Never sell the Product A pilot for $3,500.", {}, {}, 1),
+    ("Do not charge $3,500 for the Product A pilot.", {}, {}, 1), ("If you sell the Product A pilot for $3,500, ask me first.", {}, {}, 1),
+    ("Don\u2019t charge $4,000 for the Product A pilot. Charge $4,500 for the Product A pilot.", {"pilot": 4500}, {}, 1),
     ({"product_id": "product-a", "new_price": 4500}, {"pilot": 4500}, {}, 0), ({"product_id": "product-a", "pilot_price_cents": "450000"}, {"pilot": 4500}, {}, 0),
     ({"product_id": "product-a", "old_price_cents": 400000, "new_price_cents": 450000}, {"pilot": 4500}, {}, 0),
     ({"product_id": "product-a", "new_price": "to be decided"}, {}, {}, 1)])
@@ -686,6 +688,7 @@ def ordered(r):
     ("We want A and B, start week 2.", ["product-a", "product-b"]), ("We will take product A and B.", ["product-a", "product-b"]),
     ("Product A as well as B, please.", ["product-a", "product-b"]), ("Please order both for week 2.", ["product-a", "product-b"]),
     ("Both please", ["product-a", "product-b"]), ("Order Product A, our teams A and B will use it.", ["product-a"]),
+    ("Order Product A, B is not for us.", ["product-a"]), ("We take product A and B can wait.", ["product-a"]), ("We take A and B can wait.", ["product-a"]),
     ("Order Product A for both of us.", ["product-a"]), ("Order Product A, not a big change.", ["product-a"])])
 def test_two_products_in_one_mail_are_two_orders(run, body, products):
     both = agree("product-a", "product-b")

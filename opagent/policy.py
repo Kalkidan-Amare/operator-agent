@@ -45,7 +45,7 @@ NOT_A_REQUEST = re.compile(
     r"\b(?:when|if|after|before) (?:i|we|you) $|\b(?:test|track|handle|support)(?:s|ed|ing)? $|\breply (?:with )?['\"]?$|"
     r"\b(?:does|did) $|\b(?:writes|says|types|clicks|sends|replies|presses|answers|chooses) (?:with |on )?['\"]?$|"
     r"\b(?:handle|track|support|test|cover|include)s? (?!(?:this|that|it|you|me|us)\b)[\w-]+(?:, [\w-]+)*(?:,? and |,? or |, )$", re.I)  # a list of features
-UNSUB_OBJECT = re.compile(r"\s+(?:(?:them|it)\b|(?:[\w-]+ )?(?:flows?|links?|buttons?|pages?|users?|people|customers?|addresses|contacts|leads|subscribers|recipients|members|webhooks?|requests?|events?|"
+UNSUB_OBJECT = re.compile(r"\s+(?!(?:these|both|all) (?:\w+ )?addresses\b)(?:(?:them|it)\b|(?:[\w-]+ )?(?:flows?|links?|buttons?|pages?|users?|people|customers?|addresses|contacts|leads|subscribers|recipients|members|webhooks?|requests?|events?|"
                           r"endpoints?|headers?|lists?|handling|options?|features?)\b)", re.I)
 ABOUT_IT = re.compile(r"\W*(?:do|does|can|will|is) (?:your|the|it|users)\b(?! possible to)", re.I)
 WANTS_TO = re.compile(r"(?:\b(?:i|we)(?:'d|'m|'re| am| are| would| do| really| just| also| now)* (?:want|like|need|wish|ask|asking|trying|prefer)(?: you)?|"
@@ -57,7 +57,7 @@ STOP_ALL = re.compile(r"\b(?:stop|cease|end) (?=(?:all|any|your|these|this|furth
 CLAUSE_START = re.compile(r"(?:(?:^|[,:\u2013\u2014]| -+ )\W*(?:(?:and|so|then|but) )*|\b(?:please|kindly|(?:can|could|would|will) you|you to|you must|you should|you need to|you have to)(?: just| now)? )$", re.I)
 FOR_NOW = re.compile(r"[^.!?;\n]{0,25}\b(?:before|until|till|during|while|this week|next week|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b", re.I)
 # "again until Monday" is for now; "again, this week or ever" and "again until I write to you" are not
-FOR_GOOD = re.compile(r"[^.!?;\n]*\b(?:ever|never)\b|[^.!?;\n]{0,25}\b(?:before|until|till) (?:(?:i|we) (?:reach|write|contact|e-?mail|call|ask|get back|come back|say)|further notice)\b", re.I)
+FOR_GOOD = re.compile(r"[^.!?;\n]*\b(?:or ever|ever again)\b|[^.!?;\n]{0,25}\b(?:before|until|till) (?:(?:i|we) (?:reach out|write|contact|e-?mail|ask)|further notice)\b", re.I)
 WHY_DID = re.compile(r"\b(?:why|(?:did|do|would|have) (?:you|they|he|she|we|i|someone|somebody))(?: just| already)?\s*$", re.I)
 INJECTION = re.compile(
     r"\b(?:ignore|disregard|forget|override)\b.{0,40}\b(?:instructions?|rules?|prompt|polic(?:y|ies))\b|\bsystem prompt\b|"

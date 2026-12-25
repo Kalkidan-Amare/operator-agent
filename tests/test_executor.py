@@ -328,6 +328,8 @@ def test_unsubscribe_and_stop_are_judged_by_their_sentence(body, who):
     ("I did ask before, please unsubscribe us.", "team"), ("Do not contact me again until I reach out.", "person"),
     ("Don't email me again, this week or ever.", "person"), ("Do not contact us until further notice.", "team"),
     ("Thanks for your support, unsubscribe", "person"), ("I cannot support this, unsubscribe", "person"),
+    ("Please don't write to me until I get back from holiday.", None), ("Don't contact me until I call you on Thursday.", None),
+    ("Please do not email me this week, I never read mail when I travel.", None), ("Please unsubscribe these addresses.", "person"),
     ("Please do not contact me again until Monday.", None), ("How does unsubscribe work in Product A?", None),
     ("It must handle replies, bounces, unsubscribe.", None), ("It must handle replies, bounces and unsubscribe.", None),
     ("We need to unsubscribe bounced addresses automatically.", None), ("If a customer writes unsubscribe, the bot must stop.", None),
