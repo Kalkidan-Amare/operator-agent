@@ -198,9 +198,9 @@ RAISED_TO = re.compile(r"\b(?:goes|go|going|raised?|raises|increased?|increases|
 THRESHOLD = re.compile(r"\b(?:above|over|below|under|least|most|than|exceed\w*|worth|budgets?(?: of)?|up to)\s*$", re.I)  # "deals above $50,000"
 NEW_PRICE = re.compile(r"(?:\b(?:is|are|now|to|of|at|costs?|be|pilot|plan|add-on|price)(?: only| just)?|[=:]|"
                        rf"\bnot (?:US)?\$?(?:{N})(?: USD| dollars)?,? but|\bsell\b[^.$]*\b(?:pilots?|plans?|add-ons?) for)\s*$", re.I)
-NOT_TO_SELL = re.compile(r"\b(?:never|not|don't|can't|cannot|won't|no longer|if|unless|when)\b[^$]*\b(?:sell\b[^$]*\bfor|charge)\s*$", re.I)  # "never sell it for $3,500"
+NOT_TO_SELL = re.compile(r"\b(?:never|not|don't|can't|cannot|won't|no longer|if|unless|when)\b[^$]*\b(?:sell\b[^$]*\b(?:for|at)|charge)\s*$", re.I)  # "never sell it for $3,500"
 CHARGE = re.compile(r"\bcharge\s*$", re.I)
-CHARGE_FOR = re.compile(r"\s*(?:USD |dollars )?for\b[^.$]*?\b(?:pilot add-on|pilot|plan|add-on)\b", re.I)
+CHARGE_FOR = re.compile(r"\s*(?:USD |dollars )?for\b[^.$]*?\b(?:pilot add-on|pilot|plan|add-on)\b(?! (?:set-?up|support|training|onboarding|review|call)\b)", re.I)
 # an amount without dollars where a price should stand: "the price is now 4,700", "\u20ac4,500"
 OTHER_MONEY = re.compile(rf"[\u20ac\u00a3]\s?\d|\b(?:price|pilot|plan|add-on)\b[^.\d$]{{0,30}}?(?:\b(?:is|to|at|now|only)|[:=])\s+(?:{N})(?=\s*(?:[,;.!?](?:\s|$)|$|(?:from|for|and|instead)\b))", re.I)
 OWNER_SIDE = re.compile(r"\b(?:owner|ops|operations|financ\w*)\b", re.I)
@@ -217,7 +217,7 @@ OTHER_TALK = r"(?!\s+(?:is|are|was|can|could|will|would|may|might|should|does|ha
 
 def names_in_list(product: dict, text: str, products: int) -> bool:
     """"products A and B", or "both products" when we sell exactly two."""
-    if products == 2 and re.search(r"\bboth(?: (?:the )?(?:products|pilots)\b| of them\b|\s*(?:[.,!\n]|$)| (?:please|starting|to start|(?:for|from|in) week)\b)", text, re.I):
+    if products == 2 and re.search(r"(?<!\bfor )\bboth(?: (?:the )?(?:products|pilots)\b| of them\b|\s*(?:[.,!\n]|$)| (?:please|starting|to start|(?:for|from|in) week)\b)", text, re.I):
         return True
     text = re.sub(r"\bas well as\b", "and", text, flags=re.I)
     # "we want A and B": the letters alone, right after a verb that orders

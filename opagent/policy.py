@@ -25,7 +25,7 @@ OPT_OUT = re.compile(
     r"\b(?:stop|quit|cease) (?:e-?mailing|writing|contacting|messaging|sending)\b"
     r"(?! (?!(?:to )?(?:me|us|this|these|here|anyone|everyone|e-?mails?|mails?|messages?)\b|to (?:my|our)\b|"
     r"(?:please|now|immediately|at once)\b)[a-z])(?: (?:to )?(?:us|our|anyone|everyone)\b)?|"
-    r"\b(?:do not|don't|never|please don't) (?:e-?mail|write|contact|message)(?: to)? (?:me|us|anyone|this)\b|"
+    r"\b(?:do not|don't|never|please don't) (?:ever )?(?:e-?mail|write|contact|message)(?: to)? (?:me|us|anyone|this)\b|"
     r"\bno (?:more|further) (?:e-?mails?|messages|mails?|contact)\b(?! (?:in|at|for|person|details?|names?)\b)|\bdo not want to (?:hear|be contacted)\b|"
     r"\bdon't want to (?:hear|be contacted)\b|\bopt(?:ing)? (?:me|us|everyone|the team) out\b|\bopt(?:ing)?[ -]out (?:me|us)\b|"
     r"\b(?:want|wish|like|need|have|choose|decided) to opt[ -]?out\b(?! of (?!(?:your|this|these|those|all|any|the|further|future)\b"
@@ -43,9 +43,9 @@ NEGATED = re.compile(r"\b(?:do not|don't|didn't|doesn't|never|not)(?: (?:please|
 NOT_A_REQUEST = re.compile(
     r"\b(?:our|your|the|an|this|their|each) (?:[\w-]+ )?$|\b(?:users?|people|customers?|they|it|who) (?:(?:can|could|will|to|want to) )?$|"
     r"\b(?:when|if|after|before) (?:i|we|you) $|\b(?:test|track|handle|support)(?:s|ed|ing)? $|\breply (?:with )?['\"]?$|"
-    r"\b(?:does|did) $|\b(?:writes|says|types|clicks|sends|replies|presses|answers|chooses) (?:with |on )?['\"]?$|"
-    r"\b(?:handle|track|support|test|cover|include)s? (?!(?:this|that|it|you|me|us)\b)[\w-]+(?:, [\w-]+)*(?:,? and |,? or |, )$", re.I)  # a list of features
-UNSUB_OBJECT = re.compile(r"\s+(?!(?:these|both|all) (?:\w+ )?addresses\b)(?:(?:them|it)\b|(?:[\w-]+ )?(?:flows?|links?|buttons?|pages?|users?|people|customers?|addresses|contacts|leads|subscribers|recipients|members|webhooks?|requests?|events?|"
+    r"\bdoes $|\b(?:writes|says|types|clicks|sends|replies|presses|answers|chooses) (?:with |on )?['\"]?$|"
+    r"\b(?:handle|track|support|test|cover|include)s? (?!(?:this|that|it|you|me|us)\b)[\w-]+(?:(?:, [\w-]+)+, |(?:, [\w-]+)*,? (?:and|or) )$", re.I)  # a list of features
+UNSUB_OBJECT = re.compile(r"\s+(?!(?:these|both|all) (?:\w+ )?(?:addresses|contacts (?:at|of|from|here))\b)(?:(?:them|it)\b|(?:[\w-]+ )?(?:flows?|links?|buttons?|pages?|users?|people|customers?|addresses|contacts|leads|subscribers|recipients|members|webhooks?|requests?|events?|"
                           r"endpoints?|headers?|lists?|handling|options?|features?)\b)", re.I)
 ABOUT_IT = re.compile(r"\W*(?:do|does|can|will|is) (?:your|the|it|users)\b(?! possible to)", re.I)
 WANTS_TO = re.compile(r"(?:\b(?:i|we)(?:'d|'m|'re| am| are| would| do| really| just| also| now)* (?:want|like|need|wish|ask|asking|trying|prefer)(?: you)?|"
@@ -53,7 +53,7 @@ WANTS_TO = re.compile(r"(?:\b(?:i|we)(?:'d|'m|'re| am| are| would| do| really| j
 STOP_ALL = re.compile(r"\b(?:stop|cease|end) (?=(?:all|any|your|these|this|further)\b)(?:(?:all|any|your|these|this|further|of|the) ){1,3}"
                       r"(?:communications?|contact|outreach|e-?mails?|mails?|messages)\b"
                       r"(?! (?:from (?!you\b|your\b)|that\b|which\b|sent\b|in the (?!future\b)|when\b|if\b(?! (?:at all )?possible|"
-                      r" you can\b)|during\b|without\b|for (?:an?|each|every|users|customers|people|those)\b|to (?!me\b|us\b)))", re.I)
+                      r" you can\b)|during\b|without\b|after (?!today\b|this\b|that\b)|for (?:an?|each|every|users|customers|people|those)\b(?! (?:while|at)\b)|to (?!me\b|us\b)))", re.I)
 CLAUSE_START = re.compile(r"(?:(?:^|[,:\u2013\u2014]| -+ )\W*(?:(?:and|so|then|but) )*|\b(?:please|kindly|(?:can|could|would|will) you|you to|you must|you should|you need to|you have to)(?: just| now)? )$", re.I)
 FOR_NOW = re.compile(r"[^.!?;\n]{0,25}\b(?:before|until|till|during|while|this week|next week|on (?:mon|tues|wednes|thurs|fri|satur|sun)day)\b", re.I)
 # "again until Monday" is for now; "again, this week or ever" and "again until I write to you" are not
