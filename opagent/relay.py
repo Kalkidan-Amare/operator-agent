@@ -1,6 +1,7 @@
 """The door to Sim Hours: we connect out, take one item at a time from the inbox, answer it fast.
 
-An item that comes again (same message_id) gets the answer it got before.
+An item that comes again (same message_id) gets the answer it got before. While the first copy is still being worked on,
+the second is dropped: we acknowledge each item when we take it, so it should not come at all.
 """
 from __future__ import annotations
 
@@ -28,6 +29,8 @@ class Relay:
     def __init__(self, url: str, key: str, handle, log: Log):
         self.mcp, self.handle, self.log = Mcp(url, {"Authorization": f"Bearer {key}"}), handle, log
         self.answers: dict[str, dict] = {}
+        self.working: set[str] = set()
+        self.lock = threading.Lock()
         self.stop = threading.Event()
 
     def loop(self) -> None:
@@ -56,12 +59,31 @@ class Relay:
     def one(self, item: dict) -> None:
         id_ = item.get("message_id")
         self.log("item", item=item)
-        if id_ not in self.answers:
-            try:
-                self.answers[id_] = {"output": self.handle(item)}
-            except Exception as exc:  # the caller must get an answer, not silence
-                self.log("handler_failed", message_id=id_, why=f"{type(exc).__name__}: {exc}")
-                self.answers[id_] = {"error": {"code": "internal_error"}}
+        with self.lock:
+            if id_ in self.working:
+                self.log("already_working", message_id=id_)
+                return
+            self.working.add(id_)
+        try:
+            if id_ not in self.answers:
+                threading.Thread(target=self.ack, args=(id_,), daemon=True).start()  # the work does not wait for it
+                try:
+                    self.answers[id_] = {"output": self.handle(item)}
+                except Exception as exc:  # the caller must get an answer, not silence
+                    self.log("handler_failed", message_id=id_, why=f"{type(exc).__name__}: {exc}")
+                    self.answers[id_] = {"error": {"code": "internal_error"}}
+            self.reply(id_)
+        finally:
+            with self.lock:
+                self.working.discard(id_)
+
+    def ack(self, id_: str) -> None:
+        try:
+            self.mcp.call("endpoint_inbox_ack", {"message_id": id_})
+        except (McpDown, McpError, McpAuth) as exc:  # without it the item only comes again, and that is handled above
+            self.log("ack_failed", message_id=id_, why=str(exc))
+
+    def reply(self, id_: str) -> None:
         for _ in range(3):
             try:
                 r = self.mcp.call("endpoint_reply", {"message_id": id_, **self.answers[id_]})
