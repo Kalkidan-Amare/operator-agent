@@ -1,10 +1,13 @@
 #!/bin/sh
-# Runs every test, split into 8 independent parts at the same time. Fails when any part fails.
+# Runs every test, split into 7 independent parts at the same time. The market file stays whole: its tests share a setup of 13 s. Fails when any part fails.
 cd "$(dirname "$0")/.." || exit 1
+[ -w /dev/shm ] && export TMPDIR=/dev/shm  # the tests write many small databases; a busy disk made them wait
 d=$(mktemp -d)
+trap 'rm -rf "$d"' EXIT
 .venv/bin/python -m pytest --collect-only -q -p no:cacheprovider 2>/dev/null | grep '::' > "$d/all"
 [ -s "$d/all" ] || { echo "no tests collected"; exit 1; }
-split -n r/8 "$d/all" "$d/part."
+grep "test_market.py" "$d/all" > "$d/part.market"
+grep -v "test_market.py" "$d/all" | split -n r/6 - "$d/part."
 pids=""
 for p in "$d"/part.*; do
   .venv/bin/python -c 'import sys,pytest; sys.exit(pytest.main(["-q","-p","no:cacheprovider",*open(sys.argv[1]).read().splitlines()]))' "$p" > "$p.log" 2>&1 & pids="$pids $!"
