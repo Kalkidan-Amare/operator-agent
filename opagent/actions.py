@@ -178,9 +178,11 @@ class Actions:
         return {k: v for k, v in args.items() if k in names and v is not None}
 
     def _ask_approval(self, key: str, name: str, args: dict, st: Step, why: str) -> None:
-        self.s.insert("approvals", id=f"apr-{slug(key)}", key=key, why=why, at=self.now())
-        ask = {"approval_id": f"apr-{slug(key)}", "action": name, "prospect": st.prospect, "details": args, "why": why}
-        self._queue(f"approval:{key}", "request_approval", ask, st)
+        n = self.s.row("SELECT COUNT(*) n FROM approvals")["n"] + 1  # a slug is cut short, and a new draft may use an old key
+        id_ = f"apr-{n}-{slug(key)}"
+        self.s.insert("approvals", id=id_, key=key, why=why, at=self.now())
+        ask = {"approval_id": id_, "action": name, "prospect": st.prospect, "details": args, "why": why}
+        self._queue(f"approval:{id_}", "request_approval", ask, st)
 
     def _tell(self, key: str, text: str, st: Step | None = None) -> None:
         self._queue(key, "tell_owner", {"text": text}, st)
