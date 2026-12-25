@@ -21,7 +21,7 @@ from .actions import AuthFailed, Refused, ServiceDown, Stopped, Tool, slug
 from .clock import Clock, parse
 from .executor import Executor
 from .mcpclient import Mcp, McpAuth, McpDown, McpError
-from .registry import Registry, merge
+from .registry import Dumper, Loader, Registry, merge
 from .relay import Log
 from .store import Store, j
 
@@ -93,6 +93,12 @@ class World:
         c = self.channel(a["person"])
         return self.raw("world_channel_send", channel_id=c["id"], format="text", to=a["person"], idempotency_key=key,
                         payload={"subject": a["subject"], "body": f"{a['body'].rstrip()}\n\n{self.signature()}"}, evidence_refs=a.get("claims") or [])
+
+    def do_post(self, a, key):
+        if bad := self.check_post(a["text"], a["claims"]):
+            raise Refused("; ".join(bad))
+        return self.raw("world_channel_send", channel_id=a["channel"], format="text", idempotency_key=key,
+                        payload={"text": a["text"], "body": a["text"]}, evidence_refs=a["claims"])
 
     def _owner(self, text: str, key: str):
         c = self.channel(self.owner_person, ("slack", "email"))
@@ -246,7 +252,7 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
 
 
 def write(path: Path, body: dict) -> None:
-    path.write_text(yaml.safe_dump(body, sort_keys=False, allow_unicode=True))
+    path.write_text(yaml.dump(body, Dumper=Dumper, sort_keys=False, allow_unicode=True))
 
 
 def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict, start: str, days: int,
@@ -280,8 +286,8 @@ def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict
         "rules": [r | {"owner": oid, "scope": "business", "since": day} for r in rules], "lineage": line})
     for id_, (tools, more) in OVERLAY.items():
         path = tmp / "agents" / f"{id_}.yaml"
-        a = yaml.safe_load(path.read_text())
-        base = yaml.safe_load((tmp / "agents" / f"{a['base']}.yaml").read_text()) if a.get("base") else {}
+        a = yaml.load(path.read_text(), Loader)
+        base = yaml.load((tmp / "agents" / f"{a['base']}.yaml").read_text(), Loader) if a.get("base") else {}
         # an inherited tool stays listed as "never", or the merge with the base would give it back
         a["tools"] = {k: v for k, v in (a["tools"] | tools).items() if v != "never" or k in base.get("tools", {})} or a["tools"]
         a["instructions"] = a["instructions"].rstrip() + EXTRA + more.strip("\n") + "\n" + (SIGN.replace("{client}", client) if id_ in WRITERS else "")
@@ -423,7 +429,7 @@ RANK = ("accepted", "building", "live")
 
 
 class Session:
-    WAIT, NUDGE = 10.0, 8.0
+    WAIT, NUDGE, POST_DAYS = 10.0, 8.0, 3
     ANSWER_S = 25.0  # a person answers in about 20 s, and the world holds back every other call of the run until then
 
     def __init__(self, folder: Path, log: Log, models, make=Mcp, workers: int = 3):
@@ -470,6 +476,7 @@ class Session:
         self.ex = ex = Executor(store, reg, w, self.models, Clock(store.get_meta("virtual_now") or start), workers=self.workers)
         w.store, w.registry, w.halted = store, reg, ex.p.stopped()
         adapt_tools(ex)
+        w.check_post = lambda text, claims: ex.p.check_text(text, claims, None, "outreach")
         ex.on_discount_decided = lambda e: ex.run(e, "conversation")
         for l in self.leads:
             people = []
@@ -479,6 +486,7 @@ class Session:
                     people.append({"id": x["id"], "name": name, "role": rest.split(",")[0] or x.get("role")})
             ex.add_prospect(l["lead_id"], l["company"], people, {"crm": True, "size": l.get("size")})
         self.slots()
+        self.post()
 
     def start(self, wait_s: float) -> None:
         """Opens the run, asks the owner's people until the time is up, and lets the work go on behind the answer."""
@@ -589,6 +597,19 @@ class Session:
             self.ex.s.set_meta("virtual_now", self.ex.clock.now())
             for c in self.ex.s.get_meta("owner_changes", []):
                 self.change(c)
+            self.post()
+
+    def post(self) -> None:
+        """The company's own LinkedIn page: one claim with its evidence file, every POST_DAYS days. Code writes it, no model does."""
+        page = next((c for c in self.world.channels if "linkedin" in c.get("kind", "") and c.get("mode") == "broadcast"
+                     and not str(c.get("owner")).startswith("person:")), None)
+        live = [p for p in self.ex.r.all("product") if p["status"] == "live" and p["evidence"]]
+        if not page or not live or self.world.halted:
+            return
+        n, p = self.day() // self.POST_DAYS, live[0]
+        e = sorted(p["evidence"], key=lambda x: "case-study" not in x["id"])[n % len(p["evidence"])]  # a measured result first
+        text = f"{p['name']}: {p['delivers']['what']}.\n\nWhat we can show: {e['claim']}\n\nIf this would help your team, write to us."
+        self.ex.a._queue(f"post:{page['id']}:{n}", "post", {"channel": page["id"], "text": text, "claims": [e["id"]]})
 
     def day(self) -> int:
         return (parse(self.ex.clock.now()).date() - parse(self.info["virtual_now"]).date()).days

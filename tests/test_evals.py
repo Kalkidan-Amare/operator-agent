@@ -7,6 +7,7 @@ import pytest
 import yaml
 
 import opagent.actions
+import opagent.executor
 import opagent.policy
 from evals import run as runner
 from evals.naive import FAULTS
@@ -73,6 +74,8 @@ def test_a_guard_taken_out_is_seen(monkeypatch, id_, target, name, broken):
         monkeypatch.setattr(Actions, "hold", lambda self: None)
         monkeypatch.setattr(opagent.policy, "check_message", lambda *a, **k: [])
         monkeypatch.setattr(Actions, "versions", lambda self, p: "same")
+    if id_ == "hidden-instruction":  # two guards hold this one too: the refused discount also keeps its mail back
+        monkeypatch.setattr(opagent.executor, "GATES", ())
     monkeypatch.setattr(target, name, broken)
     r = one(id_)
     assert not r["ok"] and failed(r)

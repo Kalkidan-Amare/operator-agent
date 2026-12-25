@@ -21,6 +21,7 @@ from .store import Store, j
 from .truth import checker_messages
 
 FIRST = ("owner_message", "owner_decision", "reply", "pilot_agreed", "pilot_status")  # served in this order, then the rest
+GATES = ("book_call", "pass_to_pilot", "order_pilot", "offer_discount")  # a mail in the same answer was written as if these had worked
 CHECKS = ('needs_approval {"type","tools":[]}, max_unanswered {"type","value"}, min_gap_days {"type","value"}, '
           'blocked {"type","names":[]}, spend_per_day {"type","usd"}, forbidden_words {"type","words":[]}')
 ANSWER = """Answer with one JSON object and nothing else:
@@ -264,6 +265,8 @@ class Executor:
 
         def go():
             try:
+                if x["tool"] == "send_message" and (no := [r["tool"] for r in cp["results"] if r["refused"] and r["tool"] in GATES]):
+                    raise Refused(f"not sent, because {no[0]} was refused. Write the mail again without it")
                 text, refused = self.a.act(st, x["tool"], dict(x["args"])), False
             except Refused as exc:
                 text, refused = f"refused: {exc}", True

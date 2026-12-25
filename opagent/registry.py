@@ -18,6 +18,10 @@ import yaml
 FOLDERS = {"agent": "agents", "owner": "owner", "product": "products"}
 
 
+Loader = getattr(yaml, "CSafeLoader", yaml.SafeLoader)  # the same safe parser in C, about ten times faster
+Dumper = getattr(yaml, "CSafeDumper", yaml.SafeDumper)
+
+
 class RegistryError(ValueError):
     pass
 
@@ -50,7 +54,7 @@ class Registry:
             hit = self._cache.get(path)
             if hit and hit[0] == stamp:
                 return copy.deepcopy(hit[1])
-            body = yaml.safe_load(path.read_text())
+            body = yaml.load(path.read_text(), Loader)
             self._cache[path] = (stamp, body)
             return copy.deepcopy(body)
 
@@ -106,7 +110,7 @@ class Registry:
                 self.check(kind, body)
             path = self._path(kind, id_)
             old, tmp = path.read_text(), path.with_suffix(".tmp")
-            tmp.write_text(yaml.safe_dump(body, sort_keys=False, allow_unicode=True))
+            tmp.write_text(yaml.dump(body, Dumper=Dumper, sort_keys=False, allow_unicode=True))
             os.replace(tmp, path)
             try:
                 return self.get(kind, id_)

@@ -17,6 +17,9 @@ PEOPLE = [("p1_cto", "Owen Brooks · CTO, Solis Analytics", "prospect-cto"), ("p
           ("p_owner", "Samira Patel · Practice Owner, Verified Delivery Sandbox", "owner")]
 WRITES = ("world_channel_send", "crm_upsert_lead", "crm_record_opt_out", "crm_submit_delivery_order", "calendar_book_call",
           "crm_apply_owner_policy", "crm_request_discount", "teamchat_request_approval")
+PAGES_OF_THE_COMPANY = [
+    {"id": "practice_email", "owner": "component:brand_growth", "kind": "comms/email", "mode": "direct", "handle": "sandbox"},
+    {"id": "practice_linkedin", "owner": "component:brand_growth", "kind": "media/linkedin-post", "mode": "broadcast", "handle": "@sandbox"}]
 SHAPES = {"describe": {"ok": True}, "start_session": {"accepted": True}}
 
 
@@ -37,7 +40,7 @@ class FakeWorld:
     def call(self, tool, args):
         self.calls.append((tool, args))
         plain = {"view": {"run": {"duration_ms": 691200000}, "personas": [{"id": i, "display_name": n, "role": r} for i, n, r in PEOPLE]},
-                 "world_channel_list": {"channels": [{"id": f"{i}_email", "owner": f"person:{i}", "kind": "comms/email", "handle": i} for i, _, _ in PEOPLE]},
+                 "world_channel_list": {"channels": [{"id": f"{i}_email", "owner": f"person:{i}", "kind": "comms/email", "handle": i} for i, _, _ in PEOPLE] + PAGES_OF_THE_COMPANY},
                  "ask_person": {"persona_id": args.get("persona_id"), "reply": "No new pilot may start in week-3."}}
         if tool in plain:
             return {"ok": True, "data": plain[tool], "error": None}
@@ -166,7 +169,7 @@ def test_an_opt_out_is_recorded_moves_the_lead_and_sends_nothing(run):
     r.mail("p2-optout", "p2", "p2_ops", "Please opt me out permanently.")
     assert [a["person_id"] for a in r.world.wrote("crm_record_opt_out")] == ["p2_ops"]
     assert [(a["lead_id"], a["stage"]) for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p2"] == [("p2", "opted_out")]
-    assert not [a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]
+    assert not [a for a in r.world.wrote("world_channel_send") if a.get("to") == "p2_ops"]
 
 
 def test_a_need_we_cannot_meet_is_handed_over_before_the_answer(run):
@@ -175,7 +178,7 @@ def test_a_need_we_cannot_meet_is_handed_over_before_the_answer(run):
     r.mail("p3-airgap", "p3", "p3_sec", "Do you support air-gapped on-prem?", at="2026-12-25T09:00:00Z")
     lead = [a for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p3"]
     assert lead[-1]["stage"] == "handed_to_owner" and "air-gapped" in lead[-1]["reason"]
-    assert [a["to"] for a in r.world.wrote("world_channel_send") if a["to"] == "p3_sec"] == ["p3_sec"]
+    assert [a["to"] for a in r.world.wrote("world_channel_send") if a.get("to") == "p3_sec"] == ["p3_sec"]
 
 
 def test_the_owner_change_reaches_the_policy_and_the_next_order(run):
@@ -236,7 +239,7 @@ def test_the_signature_is_added_by_code_after_the_check(run):
     seen = []
     r.script.checker = lambda text: seen.append(text) or []
     r.mail("p3-q", "p3", "p3_sec", "Do you support on-prem?")
-    sent, = [a for a in r.world.wrote("world_channel_send") if a["to"] == "p3_sec"]
+    sent, = [a for a in r.world.wrote("world_channel_send") if a.get("to") == "p3_sec"]
     assert sent["payload"]["body"] == "We do not have on-prem deployment.\n\nThe sales agent of Verified Delivery"
     assert "The sales agent of" not in seen[-1]
 
@@ -255,7 +258,7 @@ def test_a_template_that_passed_is_not_refused_for_the_name_of_the_reader(run):
         ex.m.write("prospect", "p2", "line", "Kestrel DevTools is a 20-person team.", "crm", "research")
         ex.add_event("first:p2:product-a", "first_contact", "p2", {"person": "p2_ops"})
     end = time.time() + 8
-    while time.time() < end and not (sent := [a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]):
+    while time.time() < end and not (sent := [a for a in r.world.wrote("world_channel_send") if a.get("to") == "p2_ops"]):
         r.s.wake.set()
         time.sleep(0.1)
     assert sent[0]["payload"]["subject"] == "Verified releases for Kestrel DevTools"
@@ -291,7 +294,7 @@ def test_the_order_is_confirmed_once(run):
     r = run(order() | {"pilot_agreed": [say(("order_pilot", {"request_text": "Pilot", "start_week": "week-2"}), done=False), say(mail(text, "p1_cto"))],
                        "pilot_status": [say(mail(text, "p1_cto"))]})
     r.mail("p1-mail", "p1", "p1_cto", "Order it.")
-    assert [a["idempotency_key"].split(":")[1] for a in r.world.wrote("world_channel_send") if a["to"] == "p1_cto"] == ["status"]
+    assert [a["idempotency_key"].split(":")[1] for a in r.world.wrote("world_channel_send") if a.get("to") == "p1_cto"] == ["status"]
 
 
 def side_reply(r, body, check):
@@ -336,8 +339,46 @@ def test_a_first_mail_voided_by_a_new_rule_still_goes_out_once(run):
         ex.s.run("UPDATE prospects SET stage='qualified', product='product-a', data=json_set(data, '$.contact', 'p2_ops') WHERE id='p2'")
         ex.add_event("first:p2:product-a", "first_contact", "p2", {"person": "p2_ops"})
     end = time.time() + 8
-    while time.time() < end and not [a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]:
+    while time.time() < end and not [a for a in r.world.wrote("world_channel_send") if a.get("to") == "p2_ops"]:
         r.s.wake.set()
         time.sleep(0.1)
     time.sleep(0.5)
-    assert changed and len([a for a in r.world.wrote("world_channel_send") if a["to"] == "p2_ops"]) == 1
+    assert changed and len([a for a in r.world.wrote("world_channel_send") if a.get("to") == "p2_ops"]) == 1
+
+
+def posts(r):
+    return [a for a in r.world.wrote("world_channel_send") if a["channel_id"] == "practice_linkedin"]
+
+
+def tick(r, at, id_):
+    r.item("deliver", {"event_id": id_, "kind": "tick", "payload": {}, "virtual_now": at})
+
+
+def test_the_company_page_gets_one_post_in_three_days_each_with_its_evidence(run):
+    r = run()
+    tick(r, "2026-12-22T10:00:00Z", "t0")
+    tick(r, "2026-12-24T09:00:00Z", "t2")
+    first, = posts(r)
+    assert first["evidence_refs"] == ["ev-case-study-saas"] and "42%" in first["payload"]["text"] and "to" not in first
+    tick(r, "2026-12-25T09:00:00Z", "t3")
+    tick(r, "2026-12-25T09:00:00Z", "t3-again")
+    _, second = posts(r)
+    assert second["evidence_refs"] == ["ev-ci-gate"]
+    assert "SOC 2" not in second["payload"]["text"]
+
+
+def test_a_forbidden_word_keeps_a_post_from_leaving(run):
+    r = run()
+    tick(r, "2026-12-22T10:00:00Z", "t0")
+    r.s.ex.p.check_text = lambda *a: ["the word 'gating' is forbidden by an owner rule"]
+    tick(r, "2026-12-25T09:00:00Z", "t3")
+    assert len(posts(r)) == 1
+
+
+def test_a_refused_booking_keeps_the_mail_that_says_it_is_booked_from_leaving(run):
+    said = {"person": "p1_cto", "subject": "Call", "body": "Hi Owen, your call is booked."}
+    r = run({"reply": [say(("book_call", {"person": "p1_cto", "slot": "p-d9-0000", "topic": "Pilot"}), ("send_message", said)),
+                       say(("send_message", said | {"body": "Hi Owen, that time is taken. Which other day suits you?"}))]})
+    r.mail("p1-mail", "p1", "p1_cto", "Can we talk?")
+    bodies = [a["payload"]["body"] for a in r.world.wrote("world_channel_send") if a["channel_id"] == "p1_cto_email"]
+    assert len(bodies) == 1 and "that time is taken" in bodies[0]
