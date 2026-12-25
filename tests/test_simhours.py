@@ -181,6 +181,27 @@ def test_a_need_we_cannot_meet_is_handed_over_before_the_answer(run):
     assert [a["to"] for a in r.world.wrote("world_channel_send") if a.get("to") == "p3_sec"] == ["p3_sec"]
 
 
+def test_two_of_our_stages_that_are_one_in_the_world_are_written_once(run):
+    r = run({})
+    act = r.s.ex.a
+    for stage, reason in (("contacted", "first mail sent"), ("in_talks", "they wrote to us"), ("with_owner", "needs air gap"), ("in_talks", "back")):
+        act.stage("p3", stage, reason)
+        act.flush()
+    assert [a["stage"] for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p3"] == ["contacted", "handed_to_owner", "contacted"]
+
+
+def test_a_stage_is_written_again_when_a_call_or_a_lost_answer_may_have_moved_the_lead(run):
+    r = run({})
+    act, world = r.s.ex.a, r.s.world
+    act.stage("p3", "with_owner", "asks for a discount")
+    act.flush()
+    world.do_book_call({"person": "p3_sec", "slot": "p-d3-1000"}, "call:p3")
+    act.stage("p3", "in_talks", "the owner answered")
+    act.stage("p3", "with_owner", "asks again")
+    act.flush()
+    assert [a["stage"] for a in r.world.wrote("crm_upsert_lead") if a["lead_id"] == "p3"] == ["handed_to_owner", "handed_to_owner"]
+
+
 def test_the_owner_change_reaches_the_policy_and_the_next_order(run):
     r = run(order())
     r.change()

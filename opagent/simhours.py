@@ -130,9 +130,19 @@ class World:
             return {"skipped": "not a stage of the world, not a lead, or the lead has moved on"}
         if data.get("orders") and a["stage"] in ("in_talks", "pilot_agreed", "call_booked", "contacted", "qualified"):
             return {"skipped": "a pilot is ordered, the lead does not go back"}
-        return self.raw("crm_upsert_lead", lead_id=a["prospect"], stage=stage, reason=a["reason"] or a["stage"], idempotency_key=key)
+        if self.store.get_meta(f"world_stage:{a['prospect']}") == stage:  # contacted and in_talks are one stage there: written once
+            return {"skipped": "the world already has this stage"}
+        self.world_moves(a["prospect"])  # unknown until the world has answered
+        got = self.raw("crm_upsert_lead", lead_id=a["prospect"], stage=stage, reason=a["reason"] or a["stage"], idempotency_key=key)
+        self.store.set_meta(f"world_stage:{a['prospect']}", stage)
+        return got
+
+    def world_moves(self, lead: str) -> None:
+        """An opt-out, a call or an order can move the lead in the world by itself, so the next stage is written again."""
+        self.store.set_meta(f"world_stage:{lead}", None)
 
     def do_record_opt_out(self, a, key):
+        self.world_moves(self.store.row("SELECT prospect_id FROM people WHERE id=?", a["person"])["prospect_id"])
         return self.raw("crm_record_opt_out", person_id=a["person"], reason=a.get("reason") or "asked to be left alone", idempotency_key=key)
 
     def do_record_inbound_contact(self, a, key):
@@ -140,6 +150,7 @@ class World:
 
     def do_book_call(self, a, key):
         lead = self.store.row("SELECT prospect_id FROM people WHERE id=?", a["person"])["prospect_id"]
+        self.world_moves(lead)
         return self.raw("calendar_book_call", lead_id=lead, slot=a["slot"].split(" ")[0], attendees=a["person"], idempotency_key=key)
 
     def do_order_pilot(self, a, key):
@@ -152,6 +163,7 @@ class World:
         if d and d["product"] == product["id"] and d.get("version") == product["version"]:
             cents = round(cents * (100 - d["percent"]) / 100)
             more = {"approval_id": d["approval_id"]} if d.get("approval_id") else {}
+        self.world_moves(lead)
         got = self.raw("crm_submit_delivery_order", order_id=a["order_id"], lead_id=lead, product_id=product["id"], client_name=a["client_name"],
                        request_text=a["request_text"], start_week=a["start_week"], price_cents=cents, idempotency_key=key, **more)
         return got | {"accepted": got.get("status") in ("accepted", "building", "live")}
