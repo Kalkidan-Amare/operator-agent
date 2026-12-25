@@ -7,7 +7,7 @@ from __future__ import annotations
 
 import hashlib
 import json
-from concurrent.futures import ThreadPoolExecutor
+from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from .actions import DONE_ORDERS, Actions, AuthFailed, Refused, ServiceDown, Step, Stopped
 from .clock import Clock, days_between, plus
@@ -113,14 +113,18 @@ class Executor:
         """Works until nothing is ready. Returns the number of events finished."""
         if self.p.stopped():
             return 0
-        done = 0
+        done, running = 0, set()
         self.a.flush()
         with ThreadPoolExecutor(self.workers) as pool:
-            while done < limit:
-                batch = [e for e in (self._claim() for _ in range(self.workers)) if e]
-                if not batch:
+            while True:  # a free worker takes the next event at once: a slow one must not hold up a reply
+                while len(running) < self.workers and done + len(running) < limit and (e := self._claim()):
+                    running.add(pool.submit(self.work, e))
+                if not running:
                     break
-                done += len(list(pool.map(self.work, batch)))
+                ended, running = wait(running, timeout=0.3, return_when=FIRST_COMPLETED)
+                done += len(ended)
+                for f in ended:
+                    f.result()
                 self.a.flush()
         return done
 

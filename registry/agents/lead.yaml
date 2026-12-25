@@ -13,7 +13,7 @@ instructions: |
   forecast_scored: compare the forecast with the result. When they differ by more than ten points, write one lesson
   that changes how the next mails are written. Say what to do differently.
   weekly: report the measure, what worked, what did not, what waits for the owner. If at_risk says yes, say so first.
-model: {name: nemotron-super, fallback: [gemini-flash-lite, nemotron-ultra], temperature: 0.2, max_output_tokens: 1800}
+model: {name: nemotron-super, fallback: [gemini-flash-lite, gemini-flash], temperature: 0.2, max_output_tokens: 1800}
 budget: {max_turns: 4, context_tokens: 7000, usd_per_day: 1}
 tools: {ask_owner_side: act, propose_rule: wait, set_rule: act_and_tell, set_price: act_and_tell, set_status: act_and_tell, lesson: act, report: act}
 context:

@@ -221,6 +221,7 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
   Ready for a call and no time named: book_call at the earliest free time and tell them the time.
   They agree to a pilot or ask to order it: pass_to_pilot with the product and the start week they named. The pilot is a
   standard package at list price, so do not ask what to build. If they name no week, ask for it only when a rule needs it.
+  Tell them that you are placing the order now, never that the owner must confirm it.
   They ask for both: do both. An order at list price does not wait for the owner.
   They need something the limits exclude: say plainly in the mail that we do not have it, and call hand_to_owner with that
   concrete reason. Do both in the same turn.
@@ -228,7 +229,11 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
     "pilot": ({"order_pilot": "act"}, """
   The pilot is a standard package. Call order_pilot as soon as the product and the start week are known, and take the request
   from their mail. If a rule excludes the week they want, ask them for an allowed one and do not order yet.
+  Leave price out of order_pilot: it is the pilot price. The order confirmation mail comes later by itself, so do not write one now.
   pilot_status accepted: one short mail that confirms the order, the price from the offer part and the start week."""),
+    "message-checker": ({}, """
+  What was arranged with this reader is not a statement about the product: the time of a call, the start week they named, that
+  their order is being placed or is accepted, that a colleague will answer. Never list those."""),
 }
 
 
@@ -269,7 +274,7 @@ def build_registry(target: Path, pages: dict[str, dict], owner: dict, goal: dict
         a = yaml.safe_load(path.read_text())
         base = yaml.safe_load((tmp / "agents" / f"{a['base']}.yaml").read_text()) if a.get("base") else {}
         # an inherited tool stays listed as "never", or the merge with the base would give it back
-        a["tools"] = {k: v for k, v in (a["tools"] | tools).items() if v != "never" or k in base.get("tools", {})}
+        a["tools"] = {k: v for k, v in (a["tools"] | tools).items() if v != "never" or k in base.get("tools", {})} or a["tools"]
         a["instructions"] = a["instructions"].rstrip() + EXTRA + more.strip("\n") + "\n"
         a["budget"] = merge(base.get("budget", {}), a.get("budget", {}))
         a["budget"]["context_tokens"] += 1600
@@ -324,8 +329,13 @@ def adapt_tools(ex: Executor) -> None:
         args.setdefault("kind", "new_product")
         args["start_week"] = week(args["start_week"])
         args = old_order.prepare(st, args)
+        theirs = ex.s.row("SELECT body FROM messages WHERE prospect_id=? AND direction='in' ORDER BY at DESC, rowid DESC LIMIT 1", st.prospect)
+        if theirs:  # the builders get the customer's own words, not a model's retelling
+            args["request_text"] = theirs["body"][:2000]
         ids = [x["id"] for x in a._product(args["sold_product"])["offer"]["prices"]]
-        args["price"] = args.get("price") or ("pilot" if "pilot" in ids else ids[0])
+        said = str(args.get("price") or ("pilot" if "pilot" in ids else ids[0]))
+        near = [i for i in sorted(ids, key=len, reverse=True) if re.search(rf"\b{re.escape(i)}\b", said)]  # "4000 USD per pilot" means pilot
+        args["price"] = said if said in ids else near[0] if near else said
         if args["price"] not in ids:
             raise Refused(f"no price {args['price']!r}. Prices: {', '.join(ids)}")
         return args
