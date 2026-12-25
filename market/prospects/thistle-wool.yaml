@@ -1,0 +1,13 @@
+id: thistle-wool
+company: Thistle Wool
+day: 16
+public: {size: 19, business: 'Sells knitting wool', signal: 'Colour lots are matched by hand'}
+persona: Never answers.
+need: Unknown
+budget_usd: unknown
+fit: delivery-harness
+why: It fits on paper. No answer is the right end, whatever the last mail said.
+people:
+  - {id: fiona-blair, name: Fiona Blair, role: 'Shop owner', hours: 24, manner: 'Never answers'}
+answers_from: never
+right_end: [silent, contacted]

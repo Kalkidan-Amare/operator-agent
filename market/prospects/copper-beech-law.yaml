@@ -1,0 +1,20 @@
+id: copper-beech-law
+company: Copper Beech Law
+day: 4
+public: {size: 55, business: 'A law office', signal: 'An existing document system with a growing list of faults'}
+persona: Beatriz wants to know what a finding looks like.
+need: A plain report for the partners
+budget_usd: 1000
+fit: repository-audit
+why: Existing code, and they want to know the state before they pay for more.
+people:
+  - {id: beatriz-silva, name: Beatriz Silva, role: 'Office manager', hours: 13, manner: 'Exact'}
+first: Our partners ask me every week if the document system is safe to keep. I cannot tell them.
+facts:
+  - {topic: need, text: 'The search returns wrong files. The partners want a plain page they can read.'}
+  - {topic: decider, text: 'The partners meet on Thursdays. I bring them one page and they follow my advice.'}
+objections:
+  - {at: 2, text: 'What does one finding in your report look like?', settled_by: '\b(file|sample|page)', then: 'That is clear.'}
+wants: call
+agrees: I would like to ask a few questions by phone first.
+right_end: [call_booked]

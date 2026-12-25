@@ -1,0 +1,20 @@
+id: quartz-payroll
+company: Quartz Payroll
+day: 1
+public: {size: 80, business: 'Payroll for small shops', signal: 'Old calculation code with a long backlog before the new tax year'}
+persona: Helena likes facts in short lists.
+need: To know which part of the old calculation code is risky
+budget_usd: 3000
+fit: repository-audit
+why: Existing code and a question about risk.
+people:
+  - {id: helena-voss, name: Helena Voss, role: 'Head of Engineering', hours: 11, manner: 'Precise'}
+  - {id: ari-lund, name: Ari Lund, role: 'Developer', hours: 20, manner: 'Quiet', passes_to: helena-voss}
+first: We do have old code that nobody wants to touch.
+facts:
+  - {topic: need, text: 'The rounding rules sit in four places. I want one list of what is risky.'}
+  - {topic: repository, text: 'One repository in Java, about ten years old.'}
+  - {topic: decider, text: 'I can approve this myself.'}
+wants: order
+agrees: Please go ahead with one audit of the payroll repository. I answer questions. Nothing may be changed in the code.
+right_end: [pilot_ordered]

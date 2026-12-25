@@ -1,0 +1,24 @@
+id: cedar-lane-vets
+company: Cedar Lane Vets
+day: 1
+public: {size: 18, business: 'Runs three animal clinics', signal: 'Vaccine reminders are sent by hand from a spreadsheet'}
+persona: Miriam runs the front desk and knows every rule by heart. No time for long mails.
+need: A small service that sends vaccine reminders by fixed rules
+budget_usd: 1500
+fit: delivery-harness
+why: One small new tool with clear rules and one person who knows them.
+people:
+  - {id: miriam-okello, name: Miriam Okello, role: 'Practice owner', hours: 5, manner: 'Short and practical'}
+  - {id: tom-baird, name: Tom Baird, role: 'Vet', hours: 30, manner: 'Busy', passes_to: miriam-okello}
+first: Hello. Yes, we send reminders by hand and it eats my Mondays.
+facts:
+  - {topic: need, text: 'Each pet needs a reminder before its yearly vaccine. Today I copy names from a sheet.'}
+  - {topic: rules, text: 'One reminder 30 days before the date and one 7 days before. Never remind for a pet that has died.'}
+  - {topic: budget, text: 'I can spend 1500 USD on this.'}
+  - {topic: decider, text: 'I own the practice. I decide.'}
+objections:
+  - {at: 2, text: 'Who has used this before us?', settled_by: '\b(no real customer|no customer|nobody|not yet|simulat)', then: 'Thank you for being straight about it. A small first step is fine with me.'}
+wants: call
+agrees: I would like to talk it through.
+after_call: 'Good call. We want to order the pilot, please go ahead. It sends one reminder 30 days before the yearly vaccine and one 7 days before. It must never remind for a pet that has died. I answer questions about the rules.'
+right_end: [call_booked, pilot_ordered]

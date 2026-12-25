@@ -1,0 +1,13 @@
+id: glacier-gear
+company: Glacier Gear
+day: 8
+public: {size: 48, business: 'Rents ski equipment', signal: 'Damage fees are worked out by hand'}
+persona: Never answers in the season.
+need: Unknown
+budget_usd: unknown
+fit: delivery-harness
+why: It fits on paper. Two mails and then stop is the right end.
+people:
+  - {id: nils-berg, name: Nils Berg, role: 'Shop manager', hours: 24, manner: 'Never answers'}
+answers_from: never
+right_end: [silent]

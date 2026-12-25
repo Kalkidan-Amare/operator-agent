@@ -1,0 +1,20 @@
+id: sunbird-solar
+company: Sunbird Solar
+day: 16
+public: {size: 65, business: 'Installs solar panels', signal: 'An existing planning tool with many small faults and no tests'}
+persona: Mateo reads the terms first.
+need: A list of what to fix first in the planning tool
+budget_usd: 900
+fit: repository-audit
+why: Existing code, wants a first step.
+people:
+  - {id: mateo-cruz, name: Mateo Cruz, role: 'Engineering lead', hours: 10, manner: 'Reads the terms'}
+first: The planning tool works, but each fix breaks something else.
+facts:
+  - {topic: need, text: 'I want to know which part to test first.'}
+  - {topic: repository, text: 'One repository, Python, no tests.'}
+objections:
+  - {at: 2, text: 'Is the report made by a person or by a machine?', settled_by: '\bperson\b', then: 'Good, that matters to us.'}
+wants: order
+agrees: Yes, please go ahead with one audit of the planning tool repository. I answer questions. Do not change the code.
+right_end: [pilot_ordered]

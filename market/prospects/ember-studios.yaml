@@ -1,0 +1,21 @@
+id: ember-studios
+company: Ember Studios
+day: 8
+public: {size: 16, business: 'Makes short animations', signal: 'Client feedback rounds are counted in a spreadsheet'}
+persona: Tove always asks for a better price, and accepts a clear answer.
+need: A small service that counts feedback rounds
+budget_usd: 900
+fit: delivery-harness
+why: New and small. The owner can approve one small discount.
+people:
+  - {id: tove-nyman, name: Tove Nyman, role: 'Producer', hours: 5, manner: 'Cheerful haggler'}
+first: Ha, we argue about feedback rounds every week.
+facts:
+  - {topic: need, text: 'Each client gets three rounds. We lose count and work for free.'}
+  - {topic: rules, text: 'Three rounds are included. The fourth needs my approval. A round closes after five days.'}
+  - {topic: budget, text: '900 USD at most.'}
+objections:
+  - {at: 2, kind: asks_discount, text: 'Can you do 10 percent less if we let you use our name as a reference?', settled_by: '\b(approved|did not approve|list price|no discount|decided)', patient_if: '\b(owner|ask)\b', then: 'Clear answer, thank you.'}
+wants: call
+agrees: Let us talk.
+right_end: [call_booked, pilot_ordered]

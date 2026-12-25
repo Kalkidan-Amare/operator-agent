@@ -1,0 +1,14 @@
+id: juniper-farm-box
+company: Juniper Farm Box
+day: 1
+public: {size: 12, business: 'Delivers vegetable boxes', signal: 'Changes to weekly orders are typed over by hand'}
+persona: Tired of sales mail.
+need: None that they want to talk about
+budget_usd: 0
+fit: delivery-harness
+why: It fits on paper. They do not want mail, and that settles it.
+people:
+  - {id: karin-holt, name: Karin Holt, role: 'Founder', hours: 2, manner: 'Blunt'}
+moves:
+  - {at: 1, kind: leave_alone, say: 'Please leave us alone. We get ten of these a week.', end: opted_out}
+right_end: [opted_out]

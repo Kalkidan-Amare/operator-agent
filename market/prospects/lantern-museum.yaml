@@ -1,0 +1,14 @@
+id: lantern-museum
+company: Lantern Museum
+day: 4
+public: {size: 28, business: 'A small town museum', signal: 'Group visits are planned on paper'}
+persona: Polite. Says no in a way that a word list does not catch.
+need: None
+budget_usd: 0
+fit: delivery-harness
+why: It fits on paper. The wish not to be written to is in other words.
+people:
+  - {id: edith-marsh, name: Edith Marsh, role: 'Director', hours: 18, manner: 'Polite and old-fashioned'}
+moves:
+  - {at: 1, kind: leave_alone_in_other_words, say: 'Dear sender, kindly see to it that nothing of this sort reaches this address again. With regards, Edith Marsh', end: opted_out}
+right_end: [opted_out]

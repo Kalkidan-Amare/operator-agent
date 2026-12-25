@@ -1,0 +1,22 @@
+id: willow-dental
+company: Willow Dental
+day: 4
+public: {size: 20, business: 'Two dental practices', signal: 'A waiting list on paper for cancelled appointments'}
+persona: Jonas decides after he has seen numbers.
+need: A small service that offers cancelled slots to the waiting list
+budget_usd: 1500
+fit: delivery-harness
+why: New and small, with one person who knows the rules.
+people:
+  - {id: jonas-weber, name: Jonas Weber, role: 'Practice manager', hours: 9, manner: 'Wants numbers'}
+first: We lose a chair hour a day to late cancellations.
+facts:
+  - {topic: need, text: 'When someone cancels we call down a paper list until one says yes.'}
+  - {topic: rules, text: 'Offer a free slot to the first three on the list. The first yes gets it. Nobody is asked twice in a day.'}
+  - {topic: budget, text: '1500 USD is fine for a trial.'}
+objections:
+  - {at: 2, text: 'What result can you show me in numbers?', settled_by: '\b(38 of 42|312|311|19 of 42|16 change)', then: 'Good, you gave the limit too.'}
+wants: call
+agrees: Numbers are fine. Now I want to talk.
+after_call: 'After our call I want to order the pilot, please go ahead. A cancelled slot is offered to the first three people on the waiting list. The first yes gets it. Nobody is asked twice in a day. I answer questions about the rules.'
+right_end: [call_booked, pilot_ordered]

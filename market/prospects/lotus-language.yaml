@@ -1,0 +1,18 @@
+id: lotus-language
+company: Lotus Language School
+day: 11
+public: {size: 30, business: 'Online language classes', signal: 'An existing class system that fails at the start of each month'}
+persona: Wei wants a small paid test before anything larger.
+need: To know why the system fails each month
+budget_usd: 500
+fit: repository-audit
+why: Existing code, small first step.
+people:
+  - {id: wei-tan, name: Wei Tan, role: 'Product owner', hours: 7, manner: 'Practical'}
+first: It breaks on the first of every month. We restart it and hope.
+facts:
+  - {topic: need, text: 'I think it is the billing job. I want someone to look and tell me.'}
+  - {topic: budget, text: '500 USD is what I can spend.'}
+wants: order
+agrees: OK, please go ahead with the audit. One report on the class system repository. I answer questions. No code changes.
+right_end: [pilot_ordered]

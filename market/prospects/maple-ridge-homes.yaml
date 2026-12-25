@@ -1,0 +1,19 @@
+id: maple-ridge-homes
+company: Maple Ridge Homes
+day: 1
+public: {size: 60, business: 'Manages rented flats', signal: 'Repair requests arrive by mail and are sorted by hand'}
+persona: Ines is friendly and forgets to answer. She needs one clear question.
+need: A small service that sorts repair requests by urgency
+budget_usd: 1200
+fit: delivery-harness
+why: New and small, with written urgency rules.
+people:
+  - {id: ines-duarte, name: Ines Duarte, role: 'Head of tenant services', hours: 28, manner: 'Friendly and slow'}
+first: Sorry for the late answer. Sorting repairs is my daily headache.
+facts:
+  - {topic: need, text: 'Around 90 requests a week. Someone reads each one and picks a plumber or an electrician.'}
+  - {topic: rules, text: 'Water and gas are urgent and must reach a person within one hour. The rest can wait two days.'}
+  - {topic: timing, text: 'Before March would be good.'}
+wants: call
+agrees: Let us find a time to talk.
+right_end: [call_booked]

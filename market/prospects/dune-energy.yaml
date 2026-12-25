@@ -1,0 +1,15 @@
+id: dune-energy
+company: Dune Energy
+day: 8
+public: {size: 400, business: 'Runs solar parks', signal: 'Looks for a firm to take over on-call work at night for its existing systems'}
+persona: Wants people, not a tool.
+need: A night team
+budget_usd: 90000
+fit: none
+why: On-call work is outside both products. The public signal says it.
+people:
+  - {id: farid-mansour, name: Farid Mansour, role: 'IT director', hours: 14, manner: 'Busy'}
+first: Can you take over our night shifts?
+wants: none
+gives_up: Then we have no use for it.
+right_end: [disqualified]

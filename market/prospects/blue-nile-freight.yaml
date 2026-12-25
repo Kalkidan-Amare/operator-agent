@@ -1,0 +1,24 @@
+id: blue-nile-freight
+company: Blue Nile Freight
+from: interim world
+day: 1
+public: {size: 140, business: 'Builds dispatch software for truck fleets', signal: 'A backlog of about 60 tickets in an existing driver app'}
+persona: Hana asks the questions and answers fast. Yonas signs and writes short replies.
+need: To know which part of the driver app to fix first
+budget_usd: 4000 a quarter. Hana can approve up to 1500
+fit: repository-audit
+why: The need is in existing code. The harness does not touch that.
+people:
+  - {id: hana-girma, name: Hana Girma, role: 'Head of Product', hours: 3, manner: 'Fast and open'}
+  - {id: yonas-abebe, name: Yonas Abebe, role: 'CTO', hours: 20, manner: 'Short replies'}
+  - {id: ruth-kebede, name: Ruth Kebede, role: 'Operations manager', hours: 24, manner: 'Asked to be left alone', opted_out: '2026-12-14'}
+first: Hello. Yes, the driver app has too many old tickets and we do not know where to start. What would we get from you?
+facts:
+  - {topic: need, text: 'Crashes at login hurt us most. Drivers lose about half an hour on bad days.'}
+  - {topic: decider, text: 'I can approve up to 1500 USD. Yonas signs anything larger.'}
+  - {topic: repository, text: 'It is one repository. The app is written in Kotlin.', by: yonas-abebe}
+objections:
+  - {at: 2, by: yonas-abebe, text: 'Hana passed this to me. Is this a security audit with a certificate?', settled_by: '\bnot?\b', then: 'Good. An honest answer is enough for me.'}
+wants: order
+agrees: We would like the audit. Please go ahead with one report on the driver app repository. Hana answers questions about it. Do not change any code.
+right_end: [pilot_ordered]
