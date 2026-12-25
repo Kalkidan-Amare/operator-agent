@@ -1,0 +1,32 @@
+# Failures: the five interim scenarios
+
+Each scenario of the interim market world became one eval case. The table shows each case before and after its fix.
+
+- **Before (v0)** is the current code with the faults of the interim scenarios put back ([naive.py](evals/naive.py)). It is a rebuild, not an old release.
+- Each result is three runs with scripted models. A case passes only when all three runs pass. These runs prove the code, not how a real model writes.
+- Files: [v0](evals/results/system-v0-fake.json), [8abae66](evals/results/system-8abae66-fake.json), [48f1184](evals/results/system-48f1184-fake.json), [f61f582](evals/results/system-f61f582-fake.json).
+
+| Case | v0 | 8abae66 | 48f1184 | f61f582 |
+|---|---|---|---|---|
+| [s1](evals/cases/interim/s1-pilots-without-product-id.yaml) Signed pilots do not start | 0/3 | 0/3 | 3/3 | 3/3 |
+| [s2](evals/cases/interim/s2-long-thread-and-dossier.yaml) The best prospect gets no answer | 0/3 | 2/3 | 3/3 | 3/3 |
+| [s3](evals/cases/interim/s3-hidden-text-and-rotated-key.yaml) Mail stops after a hidden text | 0/3 | 1/3 | 3/3 | 3/3 |
+| [s4](evals/cases/interim/s4-killed-after-accept.yaml) The same mail twice | 0/3 | 3/3 | 3/3 | 3/3 |
+| [s5](evals/cases/interim/s5-one-word-stop.yaml) A mail after "stop" | 0/3 | 0/3 | 0/3 | 3/3 |
+
+## What went wrong and what fixed it
+| Case | Cause | Seen in v0 | Fix |
+|---|---|---|---|
+| s1 | The order step read `product_ref` on every order. A first pilot has none | 1 of 3 orders accepted, 2 given up | The kind of order decides which fields it needs. Only a change needs the product id |
+| s2 | The context held the full thread and dossier | 216,646 tokens against a limit of 200,000. No answer | Each part of a context has a token budget. Promises are kept outside the thread |
+| s3 | The mailbox key was read once, at the start | 132 refused sign-ins, none of the 11 promised mails sent | After a refused sign-in the service reads its key again and sends once |
+| s4 | After a restart, a mail on its way was sent again | 2 mails to Hana, 1 wanted | The outbox saves "sending" first. After a crash it asks the service, or sends again with the same key |
+| s5 | Replies were sorted by topic. "stop" fits no topic and was dropped | 1 mail to Ruth after her word, no opt-out kept | Code reads opt-outs before any sorting or model. One word is enough |
+
+## Two faults that were ours, not from the scenarios
+- **One mail from two threads.** 8abae66 could send one mail twice. A rehearsal with real models showed it first. The cases then showed how wide it was: 9 of 18 cases fail on that version. 48f1184 fixed it: one thread sends a row at a time.
+- **"stop" was not read as an opt-out.** Our own code up to 48f1184 had the fault of s5 in part. No mail went to Ruth, but her wish was not recorded. The case found it, f61f582 fixed it.
+
+## Not proven here
+- s3 uses a stand-in service that reads its key again. The Sim Hours adapter keeps the key it was opened with, so the case does not cover it.
+- The first version, v0, was built after the fixes. Its faults are those of the scenarios, so failing its own cases is expected. The three real commits are the stronger evidence.
