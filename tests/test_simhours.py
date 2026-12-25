@@ -751,7 +751,8 @@ def test_a_rule_is_read_and_written_under_one_lock(run):
     r = run()
     reg, held = r.s.ex.r, []
     real = reg.owner
-    reg.owner = lambda: held.append(reg._lock._is_owned()) or real()
+    me = threading.get_ident()  # the pump reads the owner too, in its own thread and with no need for the lock
+    reg.owner = lambda: (held.append(reg._lock._is_owned()) if threading.get_ident() == me else None) or real()
     r.s.learn("p_owner", "lock", "q", "A new pilot never starts on a Friday.")
     learned = held[0]
     held.clear()
