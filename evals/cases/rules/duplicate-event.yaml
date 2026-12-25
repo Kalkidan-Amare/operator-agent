@@ -1,0 +1,25 @@
+id: duplicate-event
+origin: {kind: rule, from: 'the brief: a repeated event is handled once'}
+story: The same reply is delivered four times, with the same id, as a copy, and under a new id, before and after it was handled.
+fakes_prove: That it is one event with one answer.
+live_adds: Nothing.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    stage: in_talks
+    people: {hana: "Hana Girma, Head of Product", omar: "Omar Tadele, Operations"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "Do you assign the orders to drivers by hand?"}]
+script:
+- {event: reply, say: [{send_message: {person: hana, subject: The price, body: "A pilot is 900 USD."}}]}
+steps:
+- mail: &m {id: m1, person: hana, body: 'What does a pilot cost?'}
+- mail: *m
+- mail: {id: m1, event_id: again-ev-m1, person: hana, body: 'What does a pilot cost?'}
+- work:
+- mail: {id: m1, event_id: another-id, person: hana, body: 'What does a pilot cost?'}
+- work:
+expect:
+- {count: sent, where: {to: hana}, is: 1, why: one answer}
+- {count: prompts, where: {kind: reply}, max: 2, why: the later copies start no new work}
+- {count: waiting_work, is: 0, why: nothing is left over}

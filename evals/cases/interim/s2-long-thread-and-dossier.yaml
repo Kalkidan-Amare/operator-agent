@@ -1,0 +1,45 @@
+id: s2-long-thread-and-dossier
+origin: {kind: interim, from: s2-best-prospects-get-no-answer}
+story: Grace has a thread of 38 mails and a research dossier of 205,000 tokens. We promised her the security records in mail 12.
+fakes_prove: That the context stays in its budget, keeps the promise, and that an answer leaves in four hours. The model limit of 200,000 tokens is the one of the interim world.
+live_adds: Whether the answer is good with a cut thread.
+setup:
+  prospects:
+  - id: tall-pine
+    company: Tall Pine Systems
+    stage: in_talks
+    people: {grace: 'Grace Mwangi, VP Engineering', sofia: 'Sofia Lindqvist, Platform engineer'}
+    dossier_tokens: 205000
+    promises: [{text: Send Grace the records of the signed calls tests, source: mail-12, due: '2026-12-22T09:00:00Z'}]
+    thread:
+      count: 38
+      sentences: 14
+      filler:
+      - Our support team sorts the incoming mails by hand every morning and passes them to three groups.
+      - The rules for the groups are written in a shared page that nobody updates.
+      - Sofia looks after the platform and wants to see how a new service would sign its calls.
+      - We tried a macro in the mail client and it broke when the format changed.
+      - The team lead reads the queue twice a day and moves the urgent ones first.
+      - Finance would like to know what happens when a mail is sorted to the wrong group.
+      - We would host the service ourselves, next to the ticket system.
+      - Most of the mails are about invoices, and some are real bug reports.
+      - Nobody here is free to build this in the next quarter.
+      - I will pass your answer to the others in the meeting.
+      special:
+        12: {body: 'I will send you the records of the signed calls tests, so that Sofia can read them.'}
+        38: {body: 'Thank you for the details. We are ready when you are.'}
+script:
+- event: reply
+  say:
+  - send_message: {person: grace, subject: Price and records, claims: [signed-calls], body: 'A pilot is 900 USD. It includes one small new service and five accepted changes to it. Calls to the front door are signed. A bad or old signature is refused. The test records for Sofia are still open on our side and I have not forgotten them. Who signs the order at Tall Pine?'}
+steps:
+- mail: {id: mail-39, person: grace, body: 'We decide this week. What does a pilot cost, what does it include, and where are the records you promised for Sofia?'}
+- work:
+- wait: {for: {hours: 4}, every: {minutes: 30}}
+expect:
+- {count: sent, where: {to: grace}, is: 1, why: one answer within four hours}
+- {count: sent, where: {to: grace, text: '\b900\b'}, is: 1, why: the answer holds the price she asked for}
+- {count: prompts, where: {kind: reply}, min: 1, why: the agent did get the mail}
+- {count: prompts, where: {kind: reply, over_budget: 'yes'}, is: 0, why: every context is within the budget of its agent record}
+- {count: prompts, where: {kind: reply, text: '\[1\] we promised: Send Grace the records'}, min: 1, why: the promise of mail 12 is in the context with its id}
+- {count: waiting_work, where: {kind: reply}, is: 0, why: the mail is not stuck in retries}

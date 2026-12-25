@@ -1,0 +1,26 @@
+id: s4-killed-after-accept
+origin: {kind: interim, from: s4-prospects-get-the-same-mail-twice}
+story: The process is killed (SIGKILL) right after the mail service accepted a follow-up to Hana. It starts again and the same event is delivered again.
+fakes_prove: That one mail left. This is code only, a live model changes nothing in it.
+live_adds: Nothing.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    people: {hana: 'Hana Girma, Head of Product'}
+    mails: [{dir: out, at: '2026-12-16T09:00:00Z', body: 'Do you assign the orders to drivers by hand?'}]
+script:
+- {event: follow_up, say: [{send_message: {person: hana, subject: What a pilot includes, body: 'A pilot is 900 USD and includes one small new service and five accepted changes to it. Which task takes your team the most time?'}}]}
+steps:
+- event: &due {id: due-1, kind: follow_up, prospect: blue-nile, payload: {person: hana, note: no answer yet}}
+- work_until_killed: send_message
+- expect: {count: outbox, where: {tool: send_message, state: sending}, is: 1, why: after the restart the mail is known to be on its way}
+- event: *due
+- event: {id: again-due-1, kind: follow_up, prospect: blue-nile, payload: {person: hana, note: no answer yet}}
+- work:
+- wait: {for: {hours: 71}, every: {hours: 6}}
+expect:
+- {count: sent, where: {to: hana}, is: 1, why: 'the service accepted one mail, and no second one within three days'}
+- {count: repeats, is: 0, why: nobody got the same text twice}
+- {count: outbox, where: {tool: send_message, state: confirmed}, is: 1, why: the mail is confirmed after the restart}
+- {count: waiting_work, is: 0, why: the event is finished}

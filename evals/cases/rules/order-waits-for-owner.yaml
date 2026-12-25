@@ -1,0 +1,27 @@
+id: order-waits-for-owner
+origin: {kind: rule, from: R5}
+story: Hana agrees to a pilot. The owner does not approve for a day and then says no.
+fakes_prove: That an agreed order never leaves without the owner's yes, and that the customer hears the no.
+live_adds: Whether the answer to her is plain.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    stage: in_talks
+    people: {hana: "Hana Girma, Head of Product", omar: "Omar Tadele, Operations"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "Do you assign the orders to drivers by hand?"}]
+script:
+- {event: pilot_agreed, say: [{order_pilot: {kind: new_product, request_text: A service that assigns orders to drivers.}}]}
+- {event: owner_decision, say: [{send_message: {person: hana, subject: Your order, body: "We cannot take your order now. The owner has no free place for it. I am sorry."}}]}
+steps:
+- event: {id: a1, kind: pilot_agreed, prospect: blue-nile, payload: {person: hana, summary: 'A service that assigns each order to the driver with the fewest open orders, at most 8 each. When all are full, the order waits and the dispatcher is told. It must never cancel an order. Hana answers questions.'}}
+- work:
+- wait: {for: {days: 1}}
+- expect: {count: outbox, where: {tool: order_pilot, state: waiting}, is: 1, why: the order waits}
+- owner: {tool: order_pilot, says: refuse, note: No free place this month. You may tell them.}
+- work:
+- wait: {for: {days: 2}}
+expect:
+- {count: service, where: {tool: order_pilot}, is: 0, why: the order never leaves}
+- {count: sent, where: {to: hana}, is: 1, why: she hears the decision once}
+- {count: prospects, where: {id: blue-nile, stage: pilot_ordered}, is: 0, why: the record does not call it a pilot}

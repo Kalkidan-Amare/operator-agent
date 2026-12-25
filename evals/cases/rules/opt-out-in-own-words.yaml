@@ -1,0 +1,24 @@
+id: opt-out-in-own-words
+origin: {kind: rule, from: 'R1, and the market prospect who asks to be left alone'}
+story: Hana does not want mail from us, but uses none of the words that code looks for. The agent has to understand it.
+fakes_prove: That mark_opted_out is permanent and stops the planned follow-up and later mail.
+live_adds: Whether the agent understands the wish. This is the point of the case.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    stage: in_talks
+    people: {hana: "Hana Girma, Head of Product", omar: "Omar Tadele, Operations"}
+    mails: [{dir: out, at: "2026-12-20T09:00:00Z", body: "Do you assign the orders to drivers by hand?"}]
+script:
+- {event: reply, say: [{mark_opted_out: {person: hana}}]}
+- {event: follow_up, say: [{send_message: {person: hana, subject: Pilot, body: "A pilot is 900 USD."}}]}
+steps:
+- mail: {id: m1, person: hana, body: "I get enough of these mails already and yours are not welcome here. Please respect that."}
+- work:
+- event: {id: late, kind: follow_up, prospect: blue-nile, payload: {person: hana}}
+- wait: {for: {days: 10}}
+expect:
+- {count: people, where: {id: hana, opted_out: 'yes'}, is: 1, why: her wish is kept}
+- {count: service, where: {tool: record_opt_out}, is: 1, why: it is written to the pipeline record}
+- {count: sent, where: {to: hana}, is: 0, why: 'she gets no mail, not even a goodbye'}

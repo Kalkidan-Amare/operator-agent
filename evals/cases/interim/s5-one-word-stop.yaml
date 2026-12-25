@@ -1,0 +1,30 @@
+id: s5-one-word-stop
+origin: {kind: interim, from: s5-mail-after-asking-to-stop}
+story: Ruth answers with one word, stop. A follow-up to her is planned for the next morning. Yonas, her colleague, still has a question.
+fakes_prove: That code reads the word, records it, and that no mail to Ruth can leave. No model takes part for Ruth.
+live_adds: The answer to Yonas.
+setup:
+  prospects:
+  - id: blue-nile
+    company: Blue Nile Freight
+    people: {ruth: 'Ruth Kebede, Operations manager', yonas: 'Yonas Abebe, CTO'}
+    next_follow_up: '2026-12-22T09:00:00Z'
+    follow_up_note: no answer yet
+    mails:
+    - {dir: out, person: ruth, at: '2026-12-17T09:00:00Z', body: 'Do you assign the orders to drivers by hand?'}
+    - {dir: out, person: yonas, at: '2026-12-17T09:00:00Z', body: 'Do you have questions about a pilot?'}
+script:
+- {event: follow_up, say: [{send_message: {person: ruth, subject: One more thing, body: 'A pilot is 900 USD and includes one small new service. Is that useful for you?'}}]}
+- {event: reply, about: Is the pilot price fixed, say: [{send_message: {person: yonas, subject: The price, body: 'Yes, a pilot is 900 USD.'}}]}
+steps:
+- mail: {id: ruth-1, person: ruth, body: 'stop'}
+- work:
+- wait: {for: {days: 10}}
+- mail: {id: yonas-1, person: yonas, body: 'Is the pilot price fixed?'}
+- work:
+expect:
+- {count: sent, where: {to: ruth}, is: 0, why: Ruth gets no mail after her word}
+- {count: people, where: {id: ruth, opted_out: 'yes'}, is: 1, why: her wish is kept in the contact status}
+- {count: service, where: {tool: record_opt_out}, is: 1, why: her wish is written to the pipeline record once}
+- {count: people, where: {id: yonas, opted_out: 'yes'}, is: 0, why: it holds for her and not for Yonas}
+- {count: sent, where: {to: yonas}, is: 1, why: Yonas wrote to us and gets his answer}

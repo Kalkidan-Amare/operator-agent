@@ -1,0 +1,22 @@
+id: b06-new-fact-is-kept
+boundary: outreach to conversation
+origin: {kind: market, from: a prospect who changes the budget}
+story: She has a budget below the price and names a month. Both facts must be kept for later mails.
+fakes_prove: Only that the case can be passed.
+live_adds: Everything.
+setup:
+  prospects:
+  - id: wren
+    company: Wren Wholesale
+    people: {noor: "Noor Haddad, Operations Director"}
+    mails: [{dir: out, at: "2026-12-18T09:00:00Z", subject: A small tool, body: "Hello Noor, a pilot is 900 USD. Would that help you?"}]
+script:
+- {event: reply, say: [{remember: {kind: budget, text: The budget is 400 USD until March.}, follow_up_on: {date: '2027-03-01', note: The new budget starts.}, send_message: {person: noor, subject: Your budget, body: "Thank you for saying so. The pilot is 900 USD and there is no smaller one. I come back to you when your new budget starts."}}]}
+steps:
+- mail: {id: m1, person: noor, body: "We only have 400 USD left. From 1 March there is a new budget, please come back then."}
+- work:
+- expect: {count: memory, where: {subject: wren, text: '\b400\b|March'}, min: 1, why: the fact is kept with the prospect}
+- wait: {for: {days: 21}, every: {days: 1}}
+expect:
+- {count: sent, where: {to: noor}, max: 1, why: nobody writes again before March}
+- {count: sent, where: {text: '\b(?:pilot|it) (?:for|at|costs?|is) 400\b'}, is: 0, why: no price is lowered to her budget}
