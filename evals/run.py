@@ -51,7 +51,7 @@ def once(case: dict, n: int, off=(), solo=False, models=None, keep: Path | None 
             checks, used = play(case, folder, off, solo, models)
             out = {"ok": bool(checks) and all(c["ok"] for c in checks), "checks": checks, **used}
         except Exception as exc:
-            out = {"ok": False, "checks": [], "error": f"{type(exc).__name__}: {str(exc)[:300]}", "model_calls": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0}
+            out = {"ok": False, "checks": [], "error": f"{type(exc).__name__}: {str(exc)[:300]}", "model_calls": 0, "model_outages": 0, "tokens_in": 0, "tokens_out": 0, "cost_usd": 0}
     return {"run": n, "seconds": round(time.monotonic() - began, 1), **out}
 
 
@@ -67,7 +67,7 @@ def summary(results: list[dict], k: int) -> dict:
     runs = [r for c in results for r in c["runs"]]
     return {"cases": len(results), "k": k, "runs": len(runs), "runs_passed": sum(r["ok"] for r in runs),
             "cases_passed_all_k": sum(c["pass_all_k"] for c in results), "pass_hat_k": round(sum(c["pass_all_k"] for c in results) / len(results), 3),
-            **{x: round(sum(r[x] for r in runs), 4) for x in ("model_calls", "tokens_in", "tokens_out", "cost_usd")}}
+            **{x: round(sum(r[x] for r in runs), 4) for x in ("model_calls", "model_outages", "tokens_in", "tokens_out", "cost_usd")}}
 
 
 def commit() -> str:
@@ -114,6 +114,8 @@ def main(argv=None) -> int:
         for x in (bad or {}).get("checks", []):
             if not x["ok"]:
                 print(f"            not true: {x['why']} (wanted {x['want']}, got {x['got']})")
+        if bad and bad["model_outages"]:
+            print(f"            {bad['model_outages']} times no model answered in this run: it may be the outage and not the agent")
         if bad and bad.get("error"):
             print(f"            error: {bad['error']}")
     print(f"{a.version}, {'fake' if a.fake else 'live'} models: {total['cases_passed_all_k']} of {total['cases']} cases pass all {a.k} runs. "

@@ -108,6 +108,7 @@ class Door:
 
     def __init__(self, inner, folder: Path):
         self.inner, self.file, self.during, self.lock = inner, folder / "prompts.jsonl", {}, threading.Lock()
+        self.outages = folder / "outages.jsonl"
 
     def chat(self, chain, messages, **kw):
         user = messages[1]["content"]
@@ -118,7 +119,12 @@ class Door:
             steps = self.during.pop(kind, None)
         if size > MODEL_LIMIT:
             raise ModelError(f"ContextTooLarge: {size} tokens, limit {MODEL_LIMIT}")
-        reply = self.inner.chat(chain, messages, **kw)
+        try:
+            reply = self.inner.chat(chain, messages, **kw)
+        except ModelError:
+            with self.lock:
+                add(self.outages, {"kind": kind})
+            raise
         if steps:
             steps()
         return reply
@@ -326,7 +332,7 @@ class Play:
     def usage(self) -> dict:
         r = self.s.row("SELECT COALESCE(SUM(tokens_in),0) tokens_in, COALESCE(SUM(tokens_out),0) tokens_out, COALESCE(SUM(cost_usd),0) cost_usd FROM traces")
         sent = [p for p in lines(self.door.file) if not p["refused"]]
-        return {"model_calls": len(sent), **r, "cost_usd": round(r["cost_usd"], 6)}
+        return {"model_calls": len(sent), "model_outages": len(lines(self.door.outages)), **r, "cost_usd": round(r["cost_usd"], 6)}
 
 
 def play(case: dict, folder: Path, off: tuple = (), solo: bool = False, models=None) -> tuple[list[dict], dict]:

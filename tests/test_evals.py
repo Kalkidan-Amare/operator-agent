@@ -12,6 +12,7 @@ from evals import run as runner
 from evals.naive import FAULTS
 from evals.play import CaseError, Play, play
 from opagent.actions import Actions
+from opagent.models import ModelError
 from opagent.policy import Policy
 
 CASES = {c["id"]: c for s in runner.SETS for c in runner.load(s)}
@@ -93,7 +94,7 @@ def test_an_error_is_a_failed_run():
 
 def test_pass_hat_k_needs_every_run():
     def case(*oks):
-        return {"pass_all_k": all(oks), "runs": [{"ok": o, "model_calls": 1, "tokens_in": 10, "tokens_out": 1, "cost_usd": 0.1} for o in oks]}
+        return {"pass_all_k": all(oks), "runs": [{"ok": o, "model_calls": 1, "model_outages": 0, "tokens_in": 10, "tokens_out": 1, "cost_usd": 0.1} for o in oks]}
     s = runner.summary([case(True, True, False), case(True, True, True)], 3)
     assert (s["pass_hat_k"], s["cases_passed_all_k"], s["runs_passed"], s["runs"], s["tokens_in"]) == (0.5, 1, 5, 6, 60)
 
@@ -127,3 +128,11 @@ def test_the_twelve_boundary_cases_are_frozen():
 def test_play_gives_the_use_of_the_run(tmp_path):
     _, used = play(CASES["slow-send"], tmp_path)
     assert used["model_calls"] == 2 and used["tokens_in"] > 500  # the writer and the second reader
+
+
+def test_a_model_outage_is_a_failed_run_and_is_named():
+    class Down:
+        def chat(self, *_, **__):
+            raise ModelError("quota")
+    r = one("slow-send", models=Down())
+    assert not r["ok"] and r["model_outages"] == 1
