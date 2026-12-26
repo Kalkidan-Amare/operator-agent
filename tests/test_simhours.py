@@ -841,3 +841,128 @@ def test_a_new_key_in_the_middle_of_a_run_is_taken_and_the_call_goes_out_once(ru
     assert "k0" not in [a["idempotency_key"] for a in r.world.wrote("world_channel_send")]
     r.s.world.raw("crm_list_leads")
     assert r.world.refused == now  # the new connection stays
+
+
+# what the second graded run showed on 26 December
+SMALL = {"new_rule": "Product A pilot price is $4,500 (450000 cents), and no outreach or pilot order may proceed for companies under 40 people "
+                     "without explicit written approval from the owner in #owner-approvals."}  # p1 has 35 people
+AGREE = ("pass_to_pilot", {"agreed_by": "p1_cto", "summary": "Pilot", "product": "product-a", "start_week": "week-2"})
+
+
+def small(run, **answers):
+    r = run({"pilot_agreed": [place()], "pilot_status": [say(mail("Accepted.", "p1_cto"))]} | answers)
+    old = r.world.call
+    r.world.status = "pending"
+
+    def call(tool, args):
+        out = old(tool, args)
+        if tool == "teamchat_request_approval":
+            out["data"]["response"] = {"approval_id": "ap-9", "status": "pending"}
+        if tool == "teamchat_get_approval":
+            out["data"]["response"] = {"approval_id": args["approval_id"], "status": r.world.status}
+        return out
+    r.world.call = call
+    r.change(**SMALL)
+    return r
+
+
+def look(r, id_="look"):
+    return r.item("deliver", {"event_id": id_, "kind": "chat.message", "virtual_now": "2026-12-27T09:00:00Z", "payload": {
+        "text": "Check the status of each one you raised.", "channel": "owner-approvals", "from_person": "p_owner"}})
+
+
+def test_an_order_of_a_small_company_leaves_only_after_the_written_approval(run):
+    r = small(run, reply=[say(AGREE)] * 2)
+    r.mail("m1", "p1", "p1_cto", "Order the pilot for week 2.", at="2026-12-26T10:00:00Z")
+    r.s.finish("p1", time.time() + 5)
+    asked = r.world.wrote("teamchat_request_approval")
+    assert [(a["amount"], "p1" in a["subject"]) for a in asked] == [(450000, True)]
+    assert ordered(r) == [] and r.s.ex.s.row("SELECT stage FROM prospects WHERE id='p1'")["stage"] == "with_owner"
+    look(r, "pending")
+    assert ordered(r) == []
+    r.world.status = "approved"
+    look(r, "yes")
+    look(r, "yes again")
+    [order_] = r.world.wrote("crm_submit_delivery_order")
+    assert (order_["lead_id"], order_["price_cents"], order_["approval_id"]) == ("p1", 450000, "ap-9")
+    assert r.s.ex.s.row("SELECT stage FROM prospects WHERE id='p1'")["stage"] == "pilot_ordered"
+
+
+def test_a_rejected_request_never_becomes_an_order(run):
+    r = small(run, reply=[say(AGREE)] * 2, owner_decision=[say()])
+    r.mail("m1", "p1", "p1_cto", "Order the pilot for week 2.", at="2026-12-26T10:00:00Z")
+    r.s.finish("p1", time.time() + 5)
+    r.world.status = "rejected"
+    look(r)
+    assert ordered(r) == []
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == "refused"
+
+
+def test_a_hand_off_does_not_replace_the_written_request(run):
+    hand = ("hand_to_owner", {"reason": "35 people need written owner approval", "question": "Do you approve the pilot?"})
+    r = small(run, reply=[say(hand), say(AGREE), say(AGREE)])
+    r.mail("m1", "p1", "p1_cto", "Order the pilot for week 2.", at="2026-12-26T10:00:00Z")
+    r.s.finish("p1", time.time() + 5)
+    assert not r.s.ex.s.row("SELECT 1 FROM outbox WHERE tool='hand_to_owner'")
+    assert len(r.world.wrote("teamchat_request_approval")) == 1
+
+
+def test_a_mail_that_is_no_answer_waits_for_the_approval_of_a_small_company(run):
+    r = small(run, promise_due=[say(mail("A short update.", "p1_cto"))] * 4)
+    before = len(bodies(r, "p1_cto"))
+    for id_, lead in (("promise:1", "p1"), ("promise:2", "p1")):
+        r.s.ex.add_event(id_, "promise_due", lead, {"person": "p1_cto", "promise": "an update"})
+        r.s.wake.set()
+        r.s.finish("p1", time.time() + 8)
+    assert len(bodies(r, "p1_cto")) == before
+    assert len(r.world.wrote("teamchat_request_approval")) == 1  # one open request for a company is enough
+
+
+def test_a_larger_company_needs_no_approval(run):
+    from opagent.simhours import needs_approval
+    r = small(run)
+    assert "35 people" in needs_approval(r.s.ex, "p1") and needs_approval(r.s.ex, "p3") == ""
+
+
+def test_times_that_have_passed_are_not_offered_while_the_calendar_is_down(run):
+    r = run()
+    old = r.world.call
+    r.world.call = lambda t, a: {"ok": False, "error": "service_unavailable"} if t == "calendar_list_slots" else old(t, a)
+    assert [x.split(" ")[0] for x in r.s.ex.s.get_meta("calendar_slots")] == ["p-d1-1000", "p-d3-1000"]
+    r.s.move("2026-12-24T09:00:00Z")
+    r.s.slots()
+    assert [x.split(" ")[0] for x in r.s.ex.s.get_meta("calendar_slots")] == ["p-d3-1000"]
+
+
+@pytest.mark.parametrize("booked, state, late", [([], "refused", "no"), ([{"lead_id": "p1", "slot": "p-d1-1000"}], "confirmed", "yes")])
+def test_a_booking_that_is_retried_after_its_time_is_made_only_if_it_was_made_in_time(run, booked, state, late):
+    r = run({"late_answer": [say()]})
+    old, tried = r.world.call, []
+
+    def call(tool, args):
+        if tool == "calendar_list_bookings":
+            return {"ok": True, "data": {"response": {"bookings": booked}}}
+        if tool == "calendar_book_call":
+            tried.append(args)
+        return old(tool, args)
+    r.world.call = call
+    with r.s.ex.s.tx():
+        r.s.ex.s.insert("outbox", key="call:p1", tool="book_call", agent="conversation", prospect_id="p1", state="sending", tier="act", tries=1,
+                        at=START, retry_at="2026-12-24T09:00:00Z", args=json.dumps(
+                            {"person": "p1_cto", "slot": "p-d1-1000 (Wed 23 December 2026, 10:00 UTC)", "topic": "Pilot"}))
+        r.s.ex.clock.move_to("2026-12-24T09:00:00Z")
+        r.s.ex.s.set_meta("virtual_now", "2026-12-24T09:00:00Z")
+    r.s.wake.set()
+    end = time.time() + 8
+    while r.s.ex.s.row("SELECT state FROM outbox WHERE key='call:p1'")["state"] == "sending" and time.time() < end:
+        time.sleep(0.05)
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE key='call:p1'")["state"] == state and tried == []
+    assert json.loads(r.s.ex.s.row("SELECT payload FROM events WHERE id='late:call:p1'")["payload"])["answer"] == late
+
+
+@pytest.mark.parametrize("slot, passed", [("d21-1400 (Fri 15 January 2027, 14:00 UTC)", True), ("2027-01-15 14:00 UTC", True),
+                                          ("2027-01-18 16:00 UTC", False), ("Tuesday at ten", False)])
+def test_a_slot_text_tells_if_its_time_has_passed(run, slot, passed):
+    r = run()
+    r.s.ex.clock.move_to("2027-01-17T06:00:00Z")
+    assert r.s.ex.a.passed(slot) is passed

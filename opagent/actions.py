@@ -14,9 +14,10 @@ import json
 import re
 import threading
 from dataclasses import dataclass
+from datetime import datetime, timezone
 from typing import Callable
 
-from .clock import plus
+from .clock import parse, plus
 from .memory import Memory
 from .policy import Policy, strictest
 from .registry import Registry, RegistryError
@@ -79,6 +80,14 @@ PROMISE = re.compile(r"\b(?:I|we)(?:'ll| will| am going to| are going to) (?!(?:
 
 def slug(text: str) -> str:
     return re.sub(r"[^a-z0-9]+", "-", str(text).lower()).strip("-")[:48]
+
+
+def slot_time(slot: str) -> datetime | None:
+    """The time a slot text names: "2027-01-15 14:00 UTC" or "d21-1400 (Fri 15 January 2027, 14:00 UTC)". None when it names no date."""
+    for pattern, form in ((r"\d{4}-\d\d-\d\d \d\d:\d\d", "%Y-%m-%d %H:%M"), (r"\d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d", "%d %B %Y, %H:%M")):
+        if m := re.search(pattern, str(slot)):
+            return datetime.strptime(m[0], form).replace(tzinfo=timezone.utc)
+    return None
 
 
 class Actions:
@@ -157,6 +166,7 @@ class Actions:
         if tool.prepare:
             args = tool.prepare(st, args)
         tier = st.tier = strictest(tier, args.pop("_tier", "act"))
+        why = args.pop("_why", why)
         if tool.local and tier != "wait":
             out = tool.local(st, args) or "done"
             if tier == "act_and_tell" and out != "already so":
@@ -285,6 +295,8 @@ class Actions:
                 return self._end(key, "confirmed", result)
         try:
             found = self.service.lookup(key) if row["state"] == "sending" else None
+            if not found and row["tool"] == "book_call" and self.passed(args["slot"]):
+                raise Refused(f"the time {args['slot']} has passed")
             if not found:
                 # nothing left us yet, so a message that is no longer allowed can still be dropped
                 if row["tool"] == "send_message" and (bad := self._recheck(row, args)):
@@ -634,11 +646,15 @@ class Actions:
         self.m.write("business", "lessons", "lesson", str(a["text"])[:400], st.event["id"], st.agent["id"])
 
     # calls, terms and pilots
+    def passed(self, slot: str) -> bool:
+        at = slot_time(slot)
+        return at is not None and at <= parse(self.now())
+
     def _pre_call(self, st, a):
         person = self._person(st, a["person"])
         if person["opted_out_at"]:
             raise Refused(f"{person['name']} asked to be left alone (rule R1)")
-        slots = [str(x) for x in self.s.get_meta("calendar_slots", [])]
+        slots = [str(x) for x in self.s.get_meta("calendar_slots", []) if not self.passed(x)]
         if a["slot"] not in slots and not self.s.row("SELECT 1 FROM outbox WHERE tool='book_call' AND prospect_id=? AND state NOT IN "
                                                      "('refused','void')", st.prospect):
             raise Refused(f"that time is not free. Free: {', '.join(slots) or 'none'}")
