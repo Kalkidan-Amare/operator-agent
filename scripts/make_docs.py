@@ -38,7 +38,7 @@ def held_by(rule: dict) -> str:
     if not c:
         return "The agents' instructions only"
     if c["type"] == "built_in":
-        return f"Code: `{c['name']}`"
+        return f"Code: `{c['name']}`" + {"claims": " for figures and claim ids, and a second model for statements without a figure"}.get(c["name"], "")
     rest = ", ".join(f"{k} {', '.join(v) if isinstance(v, list) else v}" for k, v in c.items() if k != "type")
     return f"Code: `{c['type']}` ({rest})"
 
@@ -60,7 +60,7 @@ def agents(r: Registry) -> str:
     for a in r.all("agent"):
         m = a["memory"]
         out += ["", f"### {a['id']}", "",
-                f"Wakes on: {', '.join(a['triggers']) or 'each mail and template before it leaves'}. Whole context: at most {a['budget']['context_tokens']} tokens. "
+                f"Wakes on: {', '.join(a['triggers']) or 'each mail and template before it leaves'}. The parts together: at most {a['budget']['context_tokens']} tokens. "
                 f"Model: {a['model']['name']}, then {', '.join(a['model'].get('fallback', [])) or 'none'}.", "",
                 "| Part | Most tokens | Never cut | Why it is there |", "|---|---|---|---|"]
         out += [f"| {p['source']} | {p['max_tokens']} | {'yes' if p.get('must_fit') else ''} | {p['why']} |" for p in a["context"]["parts"]]

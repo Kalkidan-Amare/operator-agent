@@ -18,6 +18,8 @@ NO = re.compile(r"\b(not|no|never|cannot|can't|don't|doesn't|isn't|won't|didn't|
 SENTENCE = re.compile(r"(?<=[.!?])\s+|\n+")
 SECRET = re.compile(r"(?i)\b(?:sk|nvapi|AIza|ghp|xox[bap])[-_]?[A-Za-z0-9_\-]{12,}|-----BEGIN|api[_ ]key\s*[:=]")
 RATIO = re.compile(rf"\b({_NUM})\s*(?:of|out of|/)\s*({_NUM})\b", re.I)
+OTHERS = re.compile(rf"\b({_NUM}|{_WORD})\s+(?:[\w-]+\s+){{0,2}}?(?:customers|customer|clients|client|users|companies)\b", re.I)
+USED_BY = re.compile(r"\b(?:used|trusted|chosen) by\b|\b(?:banks|companies|customers|clients|hospitals)\b[^.]{0,20}\b(?:use|run|trust|rely on) (?:it|us|this|our)\b", re.I)
 FREE_DISCOUNT = re.compile(r"\b(discount|free of charge|for free|no charge|waive|half price|half off)\b", re.I)
 
 
@@ -97,6 +99,11 @@ def check_message(body: str, products: list[dict], claim_ids: list[str], inbound
             if kind == "money" and v in theirs and re.search(r"\byour budget\b|\byou (?:said|wrote|mentioned)\b", sentence, re.I):
                 continue
             bad.append(f"{raw!r} is not in the live offer or a cited claim")
+        if not negated and not re.search(r"\byours?\b", sentence, re.I):  # who else uses it, also as a small number
+            bad += [f"{m[0]!r} is not in the live offer or a cited claim" for m in OTHERS.finditer(sentence)
+                    if m[0].lower() not in ok_text.lower() and value(m[1]) not in theirs]
+            if (m := USED_BY.search(sentence)) and not claim_ids:
+                bad.append(f"speaks of other users without a claim: {m[0]!r}")
         if FREE_DISCOUNT.search(sentence) and not negated and not discounts and "discount" not in " ".join(extra).lower():
             bad.append(f"offers something the owner did not approve: {sentence.strip()[:80]!r}")
     return list(dict.fromkeys(bad))

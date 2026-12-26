@@ -44,7 +44,7 @@ class Memory:
                                id_, prospect_id))
 
     def forget(self, prospect_id: str, why: str) -> int:
-        """Erases what we hold on a prospect. Only the do-not-contact mark stays, or we would write to them again."""
+        """Erases what they told us and what we wrote. The company, the people and the do-not-contact mark stay, or we would write again."""
         at = self.now()
         with self.s.tx():
             n = self.s.run("UPDATE memory SET text='', source='erased', forgotten_at=? WHERE scope='prospect' AND "
@@ -53,7 +53,15 @@ class Memory:
             self.s.run("UPDATE events SET payload='{}' WHERE prospect_id=? AND state='done'", prospect_id)
             self.s.run("UPDATE runs SET checkpoint='{}' WHERE state='done' AND event_id IN "
                        "(SELECT id FROM events WHERE prospect_id=?)", prospect_id)
-            self.s.run("UPDATE outbox SET args='{}' WHERE prospect_id=? AND state IN ('confirmed','void','refused')",
+            self.s.run("UPDATE outbox SET args='{}', result='{}' WHERE prospect_id=? AND state IN ('confirmed','void','refused')",
                        prospect_id)
+            self.s.run("UPDATE outbox SET args='{}' WHERE tool IN ('tell_owner','request_approval') AND state='confirmed' "
+                       "AND instr(args, ?)>0", prospect_id)
+            self.s.run("UPDATE approvals SET note='' WHERE key IN (SELECT key FROM outbox WHERE prospect_id=?)", prospect_id)
+            self.s.run("UPDATE prospects SET stage_reason='erased', follow_up_note=NULL, next_follow_up=NULL, data='{}' WHERE id=?", prospect_id)
+            # the trace keeps which step ran, on what model, at what cost and whether it was refused. Not what it said
+            self.s.run("UPDATE traces SET why='erased', outcome=CASE WHEN outcome LIKE 'refused%' THEN 'refused: erased' ELSE 'erased' END, "
+                       "action=CASE WHEN json_valid(action) THEN json_object('args', json_object(), 'tool', json_extract(action,'$.tool')) "
+                       "ELSE action END WHERE prospect_id=?", prospect_id)
             self.write("work", prospect_id, "forgotten", f"{n} entries erased", why, "code")
         return n

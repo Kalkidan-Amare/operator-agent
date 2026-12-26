@@ -27,6 +27,6 @@ context:
   kept_out: [other prospects, the pipeline, lessons on writing, templates, keys and passwords]
 budget: {max_turns: 4, context_tokens: 7500, usd_per_day: 1}
 triggers: [pilot_agreed, pilot_status]
-evals: [pilot-ordered-once]
+evals: [s1-pilots-without-product-id, order-waits-for-owner, b07-rules-reach-the-order]
 lineage:
 - {version: 1, by: selam-tadesse, why: First version, at: '2026-12-23'}

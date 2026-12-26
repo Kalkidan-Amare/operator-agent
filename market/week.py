@@ -119,6 +119,8 @@ class Week:
                 self.ex.stop(e["by"], e["why"])
             elif e["do"] == "resume":
                 self.ex.resume(e["by"])
+            elif e["do"] == "forget":
+                self.ex.forget(e["prospect"], e["by"], e["why"])
             else:
                 raise ValueError(f"unknown owner event {e['do']!r}")
             self.box.set(f"event:{i}", self.clock.now())

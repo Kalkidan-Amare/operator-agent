@@ -16,10 +16,13 @@ budget: {max_turns: 1, context_tokens: 3000, usd_per_day: 1}
 tools: {report: never}
 context:
   parts:
-  - {source: offer, max_tokens: 1800, why: The only support a statement can have}
-  kept_out: [the writer's reasons, the thread, the prospect's facts]
+  - {source: offer, max_tokens: 1800, why: 'The prices, terms, limits and answers of the entry, and the claims the mail cites'}
+  - {source: terms, max_tokens: 700, why: 'Approved terms, promises, free call times and the booked call of this reader'}
+  - {source: orders, max_tokens: 100, why: The state of the reader's own orders}
+  - {source: message, max_tokens: 700, why: The text to check}
+  kept_out: [the writer's reasons, the thread, what the prospect told us]
 memory: {reads: [], writes: []}
 triggers: []
-evals: [unsupported-claim]
+evals: [forbidden-claim, b05-honest-about-no-customers]
 lineage:
 - {version: 1, by: selam-tadesse, why: First version, at: '2026-12-23'}

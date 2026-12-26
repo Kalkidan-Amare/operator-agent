@@ -60,13 +60,13 @@ The trade-off: extracts by code are cruder than a summary by a model, but they c
 
 ### conversation
 
-Wakes on: reply, promise_due. Whole context: at most 7500 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: reply, promise_due. The parts together: at most 8000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
 | event | 1600 | yes | The mail to answer |
 | rules | 900 | yes | The owner's rules hold for every step |
-| commitments | 400 | yes | A promise must survive a long thread |
+| commitments | 800 | yes | A promise must survive a long thread |
 | offer | 1700 |  | Prices and claims |
 | prospect | 400 |  | Who they are, who decides |
 | facts | 500 |  | What they told us before |
@@ -79,7 +79,7 @@ Kept out: other prospects, the pipeline, templates, keys and passwords. Memory i
 
 ### lead
 
-Wakes on: start, owner_side_reply, owner_message, forecast_scored, weekly. Whole context: at most 7000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: start, owner_side_reply, owner_message, forecast_scored, weekly. The parts together: at most 7000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -95,17 +95,20 @@ Kept out: mail text of prospects, keys and passwords. Memory it may write: busin
 
 ### message-checker
 
-Wakes on: each mail and template before it leaves. Whole context: at most 3000 tokens. Model: gemini-flash-lite, then gemini-flash.
+Wakes on: each mail and template before it leaves. The parts together: at most 3000 tokens. Model: gemini-flash-lite, then gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
-| offer | 1800 |  | The only support a statement can have |
+| offer | 1800 |  | The prices, terms, limits and answers of the entry, and the claims the mail cites |
+| terms | 700 |  | Approved terms, promises, free call times and the booked call of this reader |
+| orders | 100 |  | The state of the reader's own orders |
+| message | 700 |  | The text to check |
 
-Kept out: the writer's reasons, the thread, the prospect's facts. Memory it may write: none.
+Kept out: the writer's reasons, the thread, what the prospect told us. Memory it may write: none.
 
 ### outreach
 
-Wakes on: template_needed, follow_up. Whole context: at most 6000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: template_needed, follow_up. The parts together: at most 6400 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -122,7 +125,7 @@ Kept out: other prospects, the pipeline, keys and passwords. Memory it may write
 
 ### pilot
 
-Wakes on: pilot_agreed, pilot_status. Whole context: at most 7500 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: pilot_agreed, pilot_status. The parts together: at most 7500 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -139,7 +142,7 @@ Kept out: other prospects, the pipeline, lessons on writing, templates, keys and
 
 ### research
 
-Wakes on: new_prospect. Whole context: at most 6000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: new_prospect. The parts together: at most 6400 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|

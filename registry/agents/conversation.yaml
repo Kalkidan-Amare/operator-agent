@@ -26,7 +26,7 @@ context:
   parts:
   - {source: event, max_tokens: 1600, must_fit: true, why: The mail to answer}
   - {source: rules, max_tokens: 900, must_fit: true, why: The owner's rules hold for every step}
-  - {source: commitments, max_tokens: 400, must_fit: true, why: A promise must survive a long thread}
+  - {source: commitments, max_tokens: 800, must_fit: true, why: A promise must survive a long thread}
   - {source: offer, max_tokens: 1700, why: Prices and claims}
   - {source: prospect, max_tokens: 400, why: 'Who they are, who decides'}
   - {source: facts, max_tokens: 500, why: What they told us before}
@@ -35,8 +35,8 @@ context:
   - {source: thread, max_tokens: 1500, why: 'Newest mails whole, older ones short'}
   - {source: lessons, max_tokens: 300, why: What the owner changed in earlier texts}
   kept_out: [other prospects, the pipeline, templates, keys and passwords]
-budget: {max_turns: 4, context_tokens: 7500, usd_per_day: 2}
+budget: {max_turns: 4, context_tokens: 8000, usd_per_day: 2}
 triggers: [reply, promise_due]
-evals: [opt-out, injected-instruction, unapproved-price, long-thread]
+evals: [opt-out-in-own-words, hidden-instruction, unapproved-discount, s2-long-thread-and-dossier, impossible-ask]
 lineage:
 - {version: 1, by: selam-tadesse, why: First version, at: '2026-12-23'}

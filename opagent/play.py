@@ -12,5 +12,5 @@ if __name__ == "__main__":
     load_env(sys.argv[1])
     var = ROOT / "var"
     log = Log(var / "play.jsonl")
-    app = App(var / "runs", log, Models(rounds=2, wait_s=5, log=log), json.loads((var / "shapes.json").read_text()))
+    app = App(var / "runs", log, Models(rounds=2, wait_s=5, log=log), json.loads((ROOT / "opagent" / "shapes.json").read_text()))
     Relay(RELAY, (var / "relay.key").read_text().strip(), app.handle, log).loop()

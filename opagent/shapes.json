@@ -1,0 +1,1 @@
+{"describe": {"ok": true, "status": "ok", "contract": "operator", "contract_version": "1", "name": "ka-operator-agent", "version": "1.0.0"}, "start_session": {"accepted": true}, "deliver": {"status": "handled", "summary": "ok"}, "status": {"state": "idle"}, "stop": {"stopped": true}}

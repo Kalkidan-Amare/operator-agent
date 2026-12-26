@@ -288,7 +288,7 @@ def test_every_record_builds_a_prompt_that_names_only_its_tools(tmp_path):
     ex = build(tmp_path)
     for a in ex.r.all("agent"):
         assert set(a["tools"]) <= set(ex.a.tools)
-        for part in a["context"]["parts"]:
+        for part in a["context"]["parts"] if a["id"] != ex.checker_id else []:  # the checker's parts: the test below
             assert hasattr(ex.ctx, "part_" + part["source"])
     text = ex.system(ex.r.get("agent", "conversation"))
     assert "- send_message" in text and "set_price" not in text and "order_pilot" not in text
@@ -357,3 +357,47 @@ def test_unsubscribe_and_stop_are_judged_by_their_sentence(body, who):
     ("Could you stop all emails for a customer who opts out?", None)])
 def test_an_opt_out_in_the_words_of_the_second_check(body, who):
     assert opt_out(body) == who
+
+
+def test_forget_leaves_no_word_of_the_prospect_behind_and_only_the_owner_may_ask(tmp_path):
+    ex = build(tmp_path)
+    ex.add_prospect("zeta", "Zeta Co", [{"id": "z1", "name": "Zoe", "role": "CTO"}], {"signal": "purple-need"})
+    ex.m.write("prospect", "zeta", "need", "purple-need", "mail-1", "conversation")
+    ex._trace(prospect_id="zeta", agent="conversation", action='{"tool":"remember","args":{"text":"purple-need"}}', outcome="purple-need", why="purple-need")
+    ex.s.run("UPDATE prospects SET follow_up_note='purple-need', stage_reason='purple-need' WHERE id='zeta'")
+    with pytest.raises(Refused):
+        ex.forget("zeta", "dawit-bekele", "no")
+    ex.forget("zeta", ex.r.owner()["id"], "they asked")
+    everything = "\n".join(str(r) for t in ("memory", "prospects", "traces", "events", "runs", "outbox", "messages", "approvals") for r in ex.s.rows(f"SELECT * FROM {t}"))
+    assert "purple-need" not in everything
+    assert ex.s.row("SELECT opted_out_at FROM people WHERE id='z1'")["opted_out_at"]
+    assert not ex.s.row("SELECT 1 FROM events WHERE prospect_id='zeta' AND state<>'done'")
+    assert ex.s.row("SELECT action FROM traces WHERE prospect_id='zeta' AND agent='conversation'")["action"].count("remember") == 1
+
+
+def test_the_trace_of_the_checker_names_the_parts_of_its_record_and_another_model_reads(tmp_path):
+    ex = build(tmp_path, {"reply": [say(mail())]})
+    talk(ex)
+    ex.drain()
+    rows = ex.s.rows("SELECT context, model FROM traces WHERE step='check'")
+    assert rows
+    parts = {p["source"] for p in ex.r.get("agent", ex.checker_id)["context"]["parts"]}
+    for r in rows:
+        seen = {x["source"] for x in json.loads(r["context"])}
+        assert {"offer", "message"} <= seen <= parts
+
+
+def test_a_promise_in_a_mail_is_kept_when_the_agent_forgot_to_record_it(tmp_path):
+    ex = build(tmp_path, {"reply": [say(mail(body="We will send you the test records on Friday."))]})
+    talk(ex)
+    ex.drain()
+    kept = ex.m.open_commitments("p1")
+    assert [k["text"] for k in kept] == ["We will send you the test records on Friday."]
+    assert kept[0]["by_agent"] == "code" and kept[0]["due"] is None
+
+
+def test_the_owner_hears_of_a_price_change(tmp_path):
+    ex = build(tmp_path, {"owner_message": [say(("set_price", {"product": "delivery-harness", "price": "pilot", "amount": 1100}))]})
+    ex.add_event("o1", "owner_message", None, {"from": "selam-tadesse", "body": "The pilot costs 1100 USD from today."})
+    ex.drain()
+    assert ex.s.row("SELECT COUNT(*) n FROM outbox WHERE tool='tell_owner' AND key LIKE 'told:set_price:%'")["n"] == 1

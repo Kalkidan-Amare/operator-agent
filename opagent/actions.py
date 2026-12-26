@@ -45,6 +45,7 @@ class Step:
     agent: dict
     event: dict
     versions: str = ""
+    tier: str | None = None  # the tier that held in the end: a check can make it stricter than the record
 
     @property
     def prospect(self) -> str | None:
@@ -69,6 +70,10 @@ OPEN = ("no answer from the service yet. Do it no second time and do not tell th
         "They hear the result as soon as it is known")
 AGAIN = ("book_call", "order_pilot")  # after a service's no, other args are a new request. The same args are not
 DONE_ORDERS = ("live", "released", "completed", "done", "failed", "cancelled", "rejected")
+
+
+PROMISE = re.compile(r"\b(?:I|we)(?:'ll| will| am going to| are going to) (?!not\b|never\b)(?:\w+ ){0,2}?"
+                     r"(?:send|share|check|ask|come back|get back|write|tell|let you know|find out|follow up|look into|prepare)\b", re.I)
 
 
 def slug(text: str) -> str:
@@ -150,9 +155,12 @@ class Actions:
         args = self._clean(tool, args)
         if tool.prepare:
             args = tool.prepare(st, args)
-        tier = strictest(tier, args.pop("_tier", "act"))
+        tier = st.tier = strictest(tier, args.pop("_tier", "act"))
         if tool.local and tier != "wait":
-            return tool.local(st, args) or "done"
+            out = tool.local(st, args) or "done"
+            if tier == "act_and_tell" and out != "already so":
+                self._tell(f"told:{name}:{slug(st.event['id'])}:{slug(j(args))}", f"{st.agent['id']} did {name}: {j(args)[:400]}", st)
+            return out
         key = args.pop("_key", None) or (tool.key(st, args) if tool.key else f"{name}:{slug(st.event['id'])}")
         with self.s.tx():
             key, args = self._again(name, key, args)
@@ -531,6 +539,7 @@ class Actions:
         self.s.insert("messages", _ignore=True, id=f"out:{row['key']}", prospect_id=row["prospect_id"], person_id=a["person"],
                       direction="out", subject=a["subject"], body=a["body"], at=self.now(), agent=row["agent"],
                       product_version=version, owner_version=f"{o['id']}@{o['version']}", claims=j(a.get("claims", [])))
+        self._kept_promises(row, a["body"])
         p = self.s.row("SELECT stage, next_follow_up FROM prospects WHERE id=?", row["prospect_id"])
         if p["stage"] in ("new", "qualified"):
             self.stage(row["prospect_id"], "contacted", "first mail sent")
@@ -538,6 +547,16 @@ class Actions:
             gap = max(self.p._values("min_gap_days", "value", row["agent"], product) or [3])
             self.s.run("UPDATE prospects SET next_follow_up=?, follow_up_note='no answer yet' WHERE id=?",
                        plus(self.now(), days=gap + 1), row["prospect_id"])
+
+    def _kept_promises(self, row, body: str) -> None:
+        """A promise the agent wrote but did not record. It is kept without a date: agents see it, and it wakes nobody."""
+        if self.s.row("SELECT 1 FROM memory WHERE scope='prospect' AND subject=? AND kind='commitment' AND at=? AND forgotten_at IS NULL",
+                      row["prospect_id"], self.now()):
+            return
+        for x in re.split(r"(?<=[.!?])\s+|\n+", body):
+            if PROMISE.search(x) and not x.rstrip().endswith("?"):
+                self.m.write("prospect", row["prospect_id"], "commitment", x.strip()[:160], f"out:{row['key']}", "code", status="open")
+                return
 
     # templates: the owner approves the text once, code fills it for each prospect
     def _pre_template(self, st, a):

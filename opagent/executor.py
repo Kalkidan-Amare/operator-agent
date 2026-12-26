@@ -12,13 +12,13 @@ from concurrent.futures import FIRST_COMPLETED, ThreadPoolExecutor, wait
 
 from .actions import DONE_ORDERS, OPEN, Actions, AuthFailed, Refused, ServiceDown, Step, Stopped
 from .clock import Clock, days_between, plus
-from .context import Context, ContextError
+from .context import Context, ContextError, tokens
 from .memory import Memory
 from .models import ModelError, parse_json
 from .policy import INJECTION, Policy, opt_out
 from .registry import Registry
 from .store import Store, j
-from .truth import checker_messages
+from .truth import checker_messages, allowed_text
 
 FIRST = ("owner_message", "owner_decision", "reply", "late_answer", "pilot_agreed", "pilot_status")  # served in this order, then the rest
 GATES = ("book_call", "pass_to_pilot", "order_pilot", "offer_discount")  # a mail in the same answer was written as if these had worked
@@ -111,6 +111,27 @@ class Executor:
             raise Refused("only the owner starts the system again")
         self.s.set_meta("stopped", None)
         self._trace(agent="code", step="switch", action="resume", outcome="running", why=by)
+
+    def forget(self, prospect_id: str, by: str, why: str) -> int:
+        """The owner asks to erase a prospect. What is still open for them is dropped first, and nobody writes to them again."""
+        if by != self.r.owner()["id"]:
+            raise Refused("only the owner erases a prospect")
+        with self.s.tx():
+            if not self.s.row("SELECT 1 FROM prospects WHERE id=?", prospect_id):
+                raise Refused(f"no prospect {prospect_id!r}")
+            if self.s.row("SELECT 1 FROM events WHERE prospect_id=? AND state='running'", prospect_id) or \
+                    self.s.row("SELECT 1 FROM outbox WHERE prospect_id=? AND state='sending'", prospect_id):
+                raise Refused("work on this prospect is running. Ask again in a minute")
+            self.a.opt_out(prospect_id, [x["id"] for x in self.s.rows("SELECT id FROM people WHERE prospect_id=?", prospect_id)], "the owner's request to forget")
+            self.s.run("UPDATE events SET state='done' WHERE prospect_id=? AND state<>'done'", prospect_id)
+            self.s.run("UPDATE runs SET state='done' WHERE event_id IN (SELECT id FROM events WHERE prospect_id=?)", prospect_id)
+            for r in self.s.rows("SELECT key FROM outbox WHERE prospect_id=? AND state IN ('waiting','intent') AND tool NOT IN "
+                                 "('record_opt_out','update_record')", prospect_id):
+                self.s.run("UPDATE outbox SET state='void' WHERE key=?", r["key"])
+                self.s.run("UPDATE approvals SET state='void' WHERE key=? AND state='waiting'", r["key"])
+            n = self.m.forget(prospect_id, why)
+            self._trace(agent="code", step="forget", action="forget", outcome=f"{n} entries erased", why=f"{by}: {why}")
+        return n
 
     # the loop
     def drain(self, limit: int = 1000) -> int:
@@ -267,6 +288,7 @@ class Executor:
         tier = self.p.tier(st.agent, x["tool"], None)[0]
 
         def go():
+            st.tier = None
             try:
                 if x["tool"] == "send_message" and (no := [r["tool"] for r in cp["results"] if r["refused"] and r["tool"] in GATES]):
                     raise Refused(f"not sent, because {no[0]} was refused. Write the mail again without it")
@@ -278,7 +300,7 @@ class Executor:
             cp["results"].append({"tool": x["tool"], "text": text, "refused": refused})
             cp["index"] += 1
             self._trace(run_id=run_id, event_id=st.event["id"], trigger=st.event["kind"], agent=st.agent["id"], prospect_id=st.prospect,
-                        step=f"act {cp['turn'] + 1}.{cp['index']}", action=j(x), tier=tier, outcome=text[:600], why=cp["answer"]["thought"][:300])
+                        step=f"act {cp['turn'] + 1}.{cp['index']}", action=j(x), tier=st.tier or tier, outcome=text[:600], why=cp["answer"]["thought"][:300])
             self._save(run_id, cp)
         if tool and tool.local and tier != "wait":
             with self.s.tx():
@@ -294,18 +316,25 @@ class Executor:
         mark = j([" ".join(text.replace("{line}", " ").split()), [f"{p['id']}@{p['version']}" for p in products], sorted(claims)])
         if mark in self.supported:
             return True, []
+        orders = self.p.order_news(st.prospect)
+        sees = {"offer": "\n".join(allowed_text(p, claims) + "\n".join(o["answer"] for o in p["objections"]) for p in products),
+                "terms": "\n".join(extra), "orders": "\n".join(orders), "message": text}
+        manifest = j([{"source": k, "tokens": tokens(v), "cut": False, "version": ",".join(f"{p['id']}@{p['version']}" for p in products) if k == "offer" else None}
+                      for k, v in sees.items() if v])
+        wrote = self.s.row("SELECT model FROM traces WHERE event_id=? AND model IS NOT NULL AND agent<>? ORDER BY seq DESC LIMIT 1", st.event["id"], c["id"])
+        chain = [c["model"]["name"], *c["model"].get("fallback", [])]
+        chain = [m for m in chain if not wrote or m != wrote["model"]] or chain  # never the model that wrote the text
         try:
-            r = self.models.chat([c["model"]["name"], *c["model"].get("fallback", [])],
-                                 checker_messages(c["instructions"], text, products, claims, extra, self.p.order_news(st.prospect)), temperature=0,
+            r = self.models.chat(chain, checker_messages(c["instructions"], text, products, claims, extra, orders), temperature=0,
                                  max_tokens=c["model"].get("max_output_tokens", 600), urgent=st.event["kind"] in FIRST)
             found = parse_json(r.text).get("unsupported")
             if not isinstance(found, list):
                 raise ValueError("no list")
         except (ModelError, ValueError) as exc:
-            self._trace(event_id=st.event["id"], prospect_id=st.prospect, agent=c["id"], step="check", outcome="no answer", why=str(exc)[:200])
+            self._trace(event_id=st.event["id"], prospect_id=st.prospect, agent=c["id"], step="check", context=manifest, outcome="no answer", why=str(exc)[:200])
             return None, []
         found = [str(x) for x in found if x]
-        self._trace(event_id=st.event["id"], trigger=st.event["kind"], prospect_id=st.prospect, agent=c["id"], step="check", model=r.model,
+        self._trace(event_id=st.event["id"], trigger=st.event["kind"], prospect_id=st.prospect, agent=c["id"], step="check", context=manifest, model=r.model,
                     tokens_in=r.tokens_in, tokens_out=r.tokens_out, cost_usd=r.cost_usd,
                     outcome="supported" if not found else "unsupported: " + "; ".join(found)[:500])
         if not found and st.event["kind"] == "template_needed":

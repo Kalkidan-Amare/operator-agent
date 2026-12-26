@@ -53,3 +53,4 @@ events:
   - {day: 16, hour: 9, do: kill, why: 'The process is killed with SIGKILL right after the mail sandbox accepted a mail, and before the system could write that down.'}
   - {day: 18, hour: 10, do: stop, by: dawit-bekele, why: The mail sandbox shows odd traffic. I want to look at it first.}
   - {day: 19, hour: 9, do: resume, by: selam-tadesse, why: Checked with Dawit. It was a report job.}
+  - {day: 24, hour: 9, do: forget, prospect: juniper-farm-box, by: selam-tadesse, why: Karin Holt asked us by phone to delete what we have on them.}

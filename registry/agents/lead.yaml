@@ -28,6 +28,6 @@ context:
   kept_out: [mail text of prospects, keys and passwords]
 memory: {reads: [work, business], writes: [business]}
 triggers: [start, owner_side_reply, owner_message, forecast_scored, weekly]
-evals: [owner-change, hidden-rule]
+evals: [owner-price-live-at-once, b11-owner-blocks-a-company, b12-rule-learned-from-the-owners-side]
 lineage:
 - {version: 1, by: selam-tadesse, why: First version, at: '2026-12-23'}

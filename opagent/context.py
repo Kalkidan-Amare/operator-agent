@@ -18,6 +18,9 @@ class ContextError(RuntimeError):
     pass
 
 
+CUT = "[... cut ...]"
+
+
 def tokens(text: str) -> int:
     return len(text) // 4 + 1  # an estimate; the trace also holds the provider's own count
 
@@ -27,7 +30,7 @@ def clip(text: str, limit: int) -> tuple[str, bool]:
     if tokens(text) <= limit:
         return text, False
     room = max(limit * 4 - 40, 40)
-    return f"{text[:room * 2 // 3]}\n[... cut ...]\n{text[-(room // 3):]}", True
+    return f"{text[:room * 2 // 3]}\n{CUT}\n{text[-(room // 3):]}", True
 
 
 def extract(body: str) -> str:
@@ -56,6 +59,7 @@ class Context:
                 manifest.append({"source": part["source"], "tokens": 0, "cut": True, "version": version})
                 continue
             text, cut = clip(text, room)
+            cut = cut or CUT in text  # a part may have shortened one long mail inside it
             total += tokens(text)
             out.append(f"## {part['source']}\n{text}")
             manifest.append({"source": part["source"], "tokens": tokens(text), "cut": cut, "version": version})

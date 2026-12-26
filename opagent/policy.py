@@ -215,6 +215,8 @@ class Policy:
             "SELECT body FROM messages WHERE prospect_id=? AND direction='in'", prospect_id))
         size = json.loads(p.get("data") or "{}").get("size")
         inbound += f"\n{size} people" if size else ""  # their own size is a fact about them, not an offer of ours
+        about = {k: v for k, v in json.loads(p.get("data") or "{}").items() if k not in ("size", "crm", "contact", "call", "orders", "discount")}
+        inbound += "\n" + "\n".join(map(str, about.values()))  # what is public about them may be said back to them
         words = [w for ws in self._values("forbidden_words", "words", agent, p["product"]) for w in ws]
         others = [o["company"] for o in self.s.rows("SELECT company FROM prospects WHERE id<>?", prospect_id)
                   if o["company"].lower() not in inbound.lower()]

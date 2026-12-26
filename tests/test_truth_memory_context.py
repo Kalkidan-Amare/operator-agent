@@ -116,3 +116,11 @@ def test_background_calls_never_take_a_slot_ahead_of_a_reply(monkeypatch):
     m._last["nemotron-super"] = now[0] + gap  # a reply has booked the next slot
     m._pace("nemotron-super", urgent=False)
     assert now[0] >= 1000 + 3 * gap
+
+
+def test_other_customers_are_a_claim_even_as_a_small_number_or_without_one():
+    p = Registry(Path(__file__).resolve().parents[1] / "registry").get("product", "delivery-harness")
+    for bad in ("We have 4 paying customers.", "Five customers use it today.", "Banks use it in production.", "It is trusted by hospitals."):
+        assert check_message(bad, [p], []), bad
+    for good in ("We have no customers yet.", "How many users do you have?", "Your 4 users can test it."):
+        assert not check_message(good, [p], []), good

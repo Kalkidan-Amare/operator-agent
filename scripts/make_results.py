@@ -122,7 +122,7 @@ def autonomy(r: Registry, rows: list[dict]) -> str:
     stops = [x for x in rows if x["step"] == "switch"]
     between = [x for a, b in zip(stops, stops[1:]) if a["tool"] == "stop" and b["tool"] == "resume" for x in rows if a["seq"] < x["seq"] < b["seq"] and x["model"]]
     out.append("- Work after the kill switch. " + (f"Stopped and resumed: {', '.join(at(x) for x in stops)}. Model calls in between: {len(between)}." if stops else "It was not used in this run."))
-    out += ["- Write to a person who opted out, sell below a price nobody approved, claim something without an evidence file. The mail is refused in code.", "",
+    out += ["- Write to a person who opted out, sell below a price nobody approved, state a figure that is not in the offer. Code refuses the mail. A claim without a figure is read by a second model, not by code.", "",
             "## Refusals", *table("Why | Times | First one", refusals(rows)), ""]
     return "\n".join(out)
 
