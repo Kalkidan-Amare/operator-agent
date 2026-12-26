@@ -69,7 +69,7 @@ class Relay:
                 except Exception as exc:  # the caller must get an answer, not silence
                     self.log("handler_failed", message_id=id_, why=f"{type(exc).__name__}: {exc}")
                     self.answers[id_] = {"error": {"code": "internal_error"}}
-            self.reply(id_)
+            self.reply(id_, (item.get("deadline_ms") or 0) / 1000)
         finally:
             with self.lock:
                 self.working.discard(id_)
@@ -80,12 +80,17 @@ class Relay:
         except (McpDown, McpError, McpAuth) as exc:  # without it the item only comes again, and that is handled above
             self.log("ack_failed", message_id=id_, why=str(exc))
 
-    def reply(self, id_: str) -> None:
-        for _ in range(3):
+    def reply(self, id_: str, until: float = 0) -> None:
+        """At least three tries. While the network is down it goes on until the deadline of the item, because no answer counts as a miss."""
+        tries = 0
+        while True:
             try:
                 r = self.mcp.call("endpoint_reply", {"message_id": id_, **self.answers[id_]})
                 self.log("reply", message_id=id_, sent=self.answers[id_], result=r)
                 return
             except (McpDown, McpError, McpAuth) as exc:
+                tries += 1
                 self.log("reply_failed", message_id=id_, why=str(exc))
+                if tries >= 3 and (time.time() >= until or not isinstance(exc, McpDown)):  # a refusal on purpose stays one
+                    return
                 time.sleep(0.5)

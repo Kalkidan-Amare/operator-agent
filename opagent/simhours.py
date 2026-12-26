@@ -158,15 +158,26 @@ class World:
     def do_request_approval(self, a, key):
         c = self.channel(self.owner_person, ("slack", "email"))
         order = a["details"] if a["action"] == "order_pilot" else None
-        subject = f"{order['order_id']}: pilot for {a['prospect']}" if order else f"{a['action']} for {a.get('prospect')}"
         cents = self.cents(a["prospect"], order)[0] if order else 0
+        subject, reason = f"{a['action']} for {a.get('prospect')}", f"{a['why']}: {j(a['details'])}"
+        if order:  # the owner reads this without our rule ids: who, how large, what, the price, and which rule of theirs asks for it
+            p = self.store.row("SELECT company, data FROM prospects WHERE id=?", a["prospect"])
+            size, limit = size_of(p["data"]), self.store.get_meta("approval_size", 0)
+            who = f"{p['company']} ({a['prospect']}{f', {size} people' if size is not None else ''})"
+            what = f"{self.registry.get('product', order['sold_product'])['name']} ({order['sold_product']}) pilot for {who}, {cents / 100:,.2f} USD".replace(".00 USD", " USD")
+            by_size = size is not None and size < limit
+            subject = f"{f'Your rule for companies under {limit} people asks for your approval' if by_size else 'Approval needed'}: {what}"
+            rule = self.store.get_meta("approval_rule")
+            reason = (f'Your rule: "{rule[:600]}" ' if rule and WANTS in a["why"] else "") + \
+                f"{what}, start {order['start_week']}. Why I ask: {a['why']}. Do you approve this order? (order {order['order_id']})"
         if order and self.store.get_meta(f"asked:{a['approval_id']}") is None:
             self.store.set_meta(f"asked:{a['approval_id']}", cents)  # the yes is for this amount and no other
         got = self.raw("teamchat_request_approval", channel=c.get("handle") or c["id"], subject=subject[:200],
-                       amount=cents, reason=f"{a['why']}: {j(a['details'])}"[:1500], idempotency_key=key)
+                       amount=cents, reason=reason[:1500], idempotency_key=key)
         if not (id_ := request_id(got)):
             raise Refused(f"the answer to the request names no id, so its decision cannot be read: {j(got)[:120]}")
         self.store.set_meta(f"approval:{id_}", a["approval_id"])
+        self.store.set_meta(f"asked_again:{id_}", None)  # a world that answers a second request with the first id: its decision counts from now on
         return got
 
     def do_update_record(self, a, key):
@@ -528,16 +539,28 @@ def approval_rule(text: str, limit: int) -> tuple[int, str]:
     return max(new) if new else 0 if off else limit, unclear
 
 
+def size_of(data: str) -> int | None:
+    """How many people a company has, when its record says so in a number."""
+    m = re.match(rf"\s*(\d+)\s*(?:$|{_UNIT})", str(json.loads(data).get("size")), re.I)
+    return int(m[1]) if m else None
+
+
+def misread(note: str) -> bool:
+    """A no that only says that no approval is needed as long as no rule asks for one. The owner did not see that a rule does."""
+    return any(NO_NEED.search(x) and YES_OF_OWNER.search(x) and re.search(r"\bunless\b.*\brules?\b", x, re.I)
+               for x in re.split(r"(?<=[.!?;])\s+|\n+", note.replace("\u2019", "'")))
+
+
 def needs_approval(ex: Executor, prospect: str, order: bool = False) -> str:
     """The owner's rule that no small company is written to or ordered for without their yes. Empty when it does not hold here.
     A yes to an order also allows mails. A yes to a mail allows no order, and each order needs its own."""
     if order and ex.s.get_meta("approval_unclear"):
         return f"{WANTS} for some companies, and which ones could not be read"
     limit, p = ex.s.get_meta("approval_size", 0), ex.s.row("SELECT data FROM prospects WHERE id=?", prospect)
-    m = re.match(rf"\s*(\d+)\s*(?:$|{_UNIT})", str(json.loads(p["data"]).get("size")), re.I) if p else None
-    if not limit or not m or int(m[1]) >= limit or not order and asked(ex, prospect, "approved"):
+    size = size_of(p["data"]) if p else None
+    if not limit or size is None or size >= limit or not order and asked(ex, prospect, "approved"):
         return ""
-    return f"a company of {m[1]} people, and {WANTS} for companies under {limit}"
+    return f"a company of {size} people, and {WANTS} for companies under {limit}"
 
 
 def asked(ex: Executor, prospect: str, state: str = "waiting") -> bool:
@@ -675,6 +698,9 @@ def adapt_tools(ex: Executor) -> None:
             raise Refused("the order is placed and its confirmation goes out in the next step, so send nothing here")
         if re.search(r"\bowner\b[^.]{0,30}\bconfirm", str(args.get("body")), re.I):
             raise Refused("the owner does not confirm an order at list price: leave that sentence out")
+        if st.event["kind"] in ("reply", "pilot_agreed") and placing(str(args.get("body"))) and needs_approval(ex, st.prospect, order=True) \
+                and not ex.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot' AND prospect_id=? AND state NOT IN ('refused','void','waiting')", st.prospect):
+            raise Refused("no order is placed before the owner approves it: write that the owner must approve the pilot first, and not that you are placing it")
         args = old_message(st, args)
         if st.event["kind"] not in ANSWERS and (why := needs_approval(ex, st.prospect)):
             if asked(ex, st.prospect):
@@ -709,6 +735,15 @@ def adapt_tools(ex: Executor) -> None:
         return old_call(st, args | {"slot": full[0] if full else args["slot"]})
 
     t["book_call"].prepare = pre_call
+
+
+_PLACES = re.compile(r"\b(?:I|we)(?:'m| am|'re| are|'ll| will|'ve| have)?\s+(?:now\s+)?plac(?:e|ed|ing)\s+(?:your|the|this|an)\b[^.]{0,60}\border\b(?! request)", re.I)
+
+
+def placing(mail: str) -> bool:
+    """Whether a mail says that we place an order now. "Once the owner approves, I will place your order" does not."""
+    return any(_PLACES.search(x) and not re.search(r"\b(?:once|after|when|until|before|unless|if|as soon as|cannot|not)\b|n't\b", x, re.I)
+               for x in re.split(r"(?<=[.!?;])\s+|\n+", mail.replace("\u2019", "'")))
 
 
 BROAD = ("We start selling for you today. Which rules, limits or exceptions that are not in the owner brief or the twelve written rules must "
@@ -1027,6 +1062,8 @@ class Session:
             old_limit = 0 if told and not size else s.get_meta("approval_size", 0)
             limit, blurred = approval_rule(text, old_limit)
             s.set_meta("approval_size", limit)
+            if blurred == "hold" or approval_rule(text, -1)[0] > 0:
+                s.set_meta("approval_rule", text)  # the request to the owner quotes it
             stated = approval_rule(text, -1)  # what this text says by itself. The same limit again also answers our question
             lifted = stated == (-1, "ask") and not blurred and re.search(r"\bsmall|\bsize\b", text, re.I) and not re.search(r"\d", text)  # else it is about others, or only some
             if blurred == "hold" or limit != old_limit or told and not size or stated[0] > 0 or lifted:
@@ -1171,6 +1208,9 @@ class Session:
                     "person": args.get("person"), "percent": args["percent"], "decision": "approved" if yes else "refused", "note": note})
                 if new and yes:
                     approve_discount(self.ex, prospect, args, aid)
+        elif s.get_meta(f"asked_again:{aid}") or not yes and self.ask_again(str(aid), known, note):
+            self.finish(None, until)
+            return "the request was asked once more, with the rule that wants it"
         else:
             prospect, ours = None, known
             self.ex.add_event(f"decision:{aid}", "owner_decision", None, {"approval_id": ours, "decision": "approve" if yes else "refuse", "note": note})
@@ -1179,12 +1219,30 @@ class Session:
             self.finish(row["p"], until)  # an approved order has gone out by now, and its confirmation follows
         return "the decision is applied"
 
+    def ask_again(self, aid: str, ours: str, note: str) -> bool:
+        """Once for each order. Nothing is ordered and the customer hears no refusal until the second answer, and that one counts."""
+        s = self.ex.s
+        with s.tx():
+            if s.get_meta(f"asked_again:{aid}"):  # the news and our own look can bring the same decision at once
+                return True
+            row = s.row("SELECT o.* FROM outbox o JOIN approvals a ON a.key=o.key WHERE a.id=? AND a.state='waiting' AND o.state='waiting' "
+                        "AND o.tool='order_pilot'", ours)
+            if not row or not misread(note) or s.get_meta(f"asked_twice:{row['key']}") or s.row("SELECT 1 FROM events WHERE id=?", f"decision:{aid}") \
+                    or not (why := needs_approval(self.ex, row["prospect_id"], order=True)):
+                return False
+            s.set_meta(f"asked_again:{aid}", True)
+            s.set_meta(f"asked_twice:{row['key']}", True)
+            self.ex.a._back_to_owner(row, json.loads(row["args"]), f"{why}. You answered that no approval is needed unless one of your rules asks for it. "
+                                     "This rule does, so the order waits for your yes or no")
+        self.log("asked_again", id=aid, order=row["key"])
+        return True
+
     def check_approvals(self, until: float) -> None:
         """Reads each open request, because the news of a decision can get lost. A decision is applied once, by its id."""
         s = self.ex.s
         for row in s.rows("SELECT k FROM meta WHERE k LIKE 'approval:%' OR k LIKE 'discount:%'"):
             aid = row["k"].split(":", 1)[1]
-            if s.row("SELECT 1 FROM events WHERE id=?", f"decision:{aid}"):
+            if s.row("SELECT 1 FROM events WHERE id=?", f"decision:{aid}") or s.get_meta(f"asked_again:{aid}"):
                 continue
             try:
                 got = self.world.raw("teamchat_get_approval", approval_id=aid)

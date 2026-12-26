@@ -112,3 +112,21 @@ def test_a_reply_survives_one_refused_key(tmp_path):
     r.mcp.call = call
     r.one({"message_id": "m1"})
     assert [a["output"] for a in r.mcp.sent("endpoint_reply")] == [{"ok": True}]
+
+
+@pytest.mark.parametrize("left_s, error, sent", [(60, McpDown, 9), (-1, McpDown, 3), (60, McpAuth, 3)])
+def test_a_reply_is_tried_until_the_deadline_while_the_network_is_down(tmp_path, monkeypatch, left_s, error, sent):
+    r, now = relay(tmp_path, lambda item: {"ok": True}), [1000.0]
+    monkeypatch.setattr("opagent.relay.time.time", lambda: now[0])
+    monkeypatch.setattr("opagent.relay.time.sleep", lambda s: now.__setitem__(0, now[0] + s))
+    old, tries = r.mcp.call, []
+
+    def call(name, args):
+        if name == "endpoint_reply":
+            tries.append(1)
+            if len(tries) < 9:
+                raise error("down")
+        return old(name, args)
+    r.mcp.call = call
+    r.one({"message_id": "m1", "deadline_ms": (1000 + left_s) * 1000})
+    assert len(tries) == sent and len(r.mcp.sent("endpoint_reply")) == (sent == 9)

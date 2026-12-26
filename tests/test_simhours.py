@@ -1246,3 +1246,95 @@ def test_the_owner_is_told_that_every_order_waits_while_the_hold_stands(run):
     r.s.change({"id": "c2", "new_rule": "Small companies no longer need my approval."})
     said = r.s.ex.s.row("SELECT args FROM outbox WHERE key LIKE '%approval-unclear:c2'")["args"]
     assert needs_approval(r.s.ex, "p3", order=True) and "every pilot order waits" in said and "I still ask you" not in said
+
+
+# what the third graded run showed on 26 December
+MISREAD = "Not approved. I only decide exceptions in this channel. An order at the price in force does not need my approval unless one of my rules asks for it."
+
+
+def numbered(r):
+    """Each request has its own id here, and the owner's decision comes as news."""
+    old = r.world.call
+
+    def call(tool, args):
+        out = old(tool, args)
+        if tool == "teamchat_request_approval":
+            keys = list(dict.fromkeys(a["idempotency_key"] for a in r.world.wrote(tool)))
+            out["data"]["response"] = {"approval_id": f"ap-{keys.index(args['idempotency_key']) + 1}", "status": "pending"}
+        return out
+    r.world.call = call
+
+
+def news(r, id_, approved, note, copy=""):
+    r.s.deliver({"kind": "approval.decided", "event_id": f"n-{id_}{copy}", "payload": {
+        "approval_id": id_, "approved": approved, "decision": "approved" if approved else "rejected", "note": note}}, time.time() + 5)
+    r.s.finish("p1", time.time() + 5)
+
+
+def test_the_request_names_the_company_its_size_the_price_and_the_rule_in_the_owners_words(run):
+    r = small(run, reply=[say(AGREE)] * 2)
+    agreed(r)
+    [ask] = r.world.wrote("teamchat_request_approval")
+    company = r.s.ex.s.row("SELECT company FROM prospects WHERE id='p1'")["company"]
+    assert ask["subject"] == f"Your rule for companies under 40 people asks for your approval: Verified Change Delivery (product-a) pilot for {company} (p1, 35 people), 4,500 USD"
+    assert ask["reason"].startswith(f'Your rule: "{SMALL["new_rule"]}"') and "start week-2" in ask["reason"] and ask["amount"] == 450000
+
+
+@pytest.mark.parametrize("second", [True, False])
+def test_a_no_that_overlooks_the_rule_is_asked_once_more_and_the_second_answer_counts(run, second):
+    r = small(run, reply=[say(AGREE)] * 2, owner_decision=[say(mail("The owner said no.", "p1_cto"))])
+    numbered(r)
+    agreed(r)
+    before = len(bodies(r, "p1_cto"))
+    news(r, "ap-1", False, MISREAD)
+    news(r, "ap-1", False, MISREAD, " copy")
+    asks = r.world.wrote("teamchat_request_approval")
+    assert len(asks) == 2 and "This rule does" in asks[1]["reason"] and asks[0]["idempotency_key"] != asks[1]["idempotency_key"]
+    assert ordered(r) == [] and len(bodies(r, "p1_cto")) == before  # no order and no word of a refusal yet
+    news(r, "ap-2", second, "" if second else MISREAD)
+    assert len(r.world.wrote("teamchat_request_approval")) == 2
+    assert [a["approval_id"] for a in r.world.wrote("crm_submit_delivery_order")] == (["ap-2"] if second else [])
+    assert any("The owner said no." in b for b in bodies(r, "p1_cto")) is not second
+
+
+@pytest.mark.parametrize("note", ["", "Not approved. They are too small.", "No. My rule stands, I do not approve this.", "I do not need this customer unless they grow."])
+def test_a_clear_no_is_not_asked_again(run, note):
+    r = small(run, reply=[say(AGREE)] * 2, owner_decision=[say()])
+    numbered(r)
+    agreed(r)
+    news(r, "ap-1", False, note)
+    assert len(r.world.wrote("teamchat_request_approval")) == 1 and ordered(r) == []
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == "refused"
+
+
+def test_no_mail_says_that_an_order_is_being_placed_before_the_owner_approved_it(run):
+    r = small(run, reply=[say(mail("I'm placing your Product A pilot order now, starting week-2.", "p1_cto")), say(mail("The owner must approve it first.", "p1_cto"))])
+    agreed(r)
+    said = bodies(r, "p1_cto")
+    assert not any("placing" in b for b in said) and any("must approve it first" in b for b in said)
+
+
+def test_a_rule_that_comes_after_the_order_does_not_stop_a_mail_about_it(run):
+    r = run({"reply": [say(AGREE), say(), say(mail("I placed your order for week 2.", "p1_cto"))], "pilot_agreed": [place()], "pilot_status": [say()]})
+    agreed(r, at="2026-12-23T10:00:00Z")
+    assert ordered(r) == ["product-a"]
+    r.change(**SMALL)
+    agreed(r, "m2", "Is it ordered?", "2026-12-27T10:00:00Z")
+    assert any("I placed your order" in b for b in bodies(r, "p1_cto"))
+
+
+@pytest.mark.parametrize("text, says", [
+    ("I'm placing your Product A pilot order now, at list price.", True), ("We\u2019re now placing the order.", True), ("I'll place your order now.", True),
+    ("No order is placed before the owner approves it.", False), ("Once the owner approves, I will place your order.", False),
+    ("I'm placing your request with the owner for approval.", False), ("I cannot say yet that we placed your order.", False)])
+def test_which_words_say_that_an_order_is_being_placed(text, says):
+    from opagent.simhours import placing
+    assert placing(text) is says
+
+
+def test_a_second_request_that_gets_the_first_id_still_ends_in_the_owners_yes(run):
+    r = small(run, reply=[say(AGREE)] * 2)  # this world answers every request with ap-9
+    agreed(r)
+    news(r, "ap-9", False, MISREAD)
+    news(r, "ap-9", True, "", " second")
+    assert len(r.world.wrote("teamchat_request_approval")) == 2 and ordered(r) == ["product-a"]
