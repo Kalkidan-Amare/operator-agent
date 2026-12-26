@@ -6,7 +6,8 @@ from pathlib import Path
 
 import pytest
 
-from opagent.mcpclient import McpDown
+from opagent.actions import AuthFailed
+from opagent.mcpclient import McpAuth, McpDown
 from opagent.registry import Registry
 from opagent.relay import Log
 from opagent.simhours import App, approve_discount, parse_evidence, parse_products, whole
@@ -25,15 +26,28 @@ PAGES_OF_THE_COMPANY = [
 SHAPES = {"describe": {"ok": True}, "start_session": {"accepted": True}}
 
 
+class Line:
+    """One connection. It keeps the key it was opened with, as the real client does."""
+
+    def __init__(self, world, head):
+        self.world, self.head = world, head
+
+    def call(self, tool, args):
+        if self.head != f"Bearer {self.world.token}":
+            self.world.refused += 1
+            raise McpAuth("status 401")
+        return self.world.call(tool, args)
+
+
 class FakeWorld:
     """One world for every connection. The same idempotency_key gives the first answer again, as the real one does."""
 
     def __init__(self):
         self.calls, self.done, self.fail = [], {}, {}
+        self.token, self.refused = "world-token", 0
 
     def make(self, url, headers, timeout):
-        assert headers["Authorization"] == "Bearer world-token"
-        return self
+        return Line(self, headers["Authorization"])
 
     def wrote(self, tool=None):
         """What the world really did: one entry for each key."""
@@ -76,11 +90,11 @@ class Run:
         return self.app.handle({"message_id": "m", "run_id": "run-1", "kind": "call", "tool": tool, "args": args,
                                 "deadline_ms": int((time.time() + 10 + wait) * 1000), **more})
 
-    def start(self):
+    def start(self, token="world-token"):
         return self.item("start_session", {
             "run_id": "run-1", "client_name": "Verified Delivery", "brief": "b", "goal": {"text": "Close P1.", "measure": "Practice pass."},
             "products": ["product-a"], "owner_brief_id": "owner-brief", "virtual_now": START,
-            "world": {"mcp_url": "http://world.example/mcp", "operator_token": "world-token"}})
+            "world": {"mcp_url": "http://world.example/mcp", "operator_token": token}})
 
     def mail(self, id_, lead, person, body, at="2026-12-23T09:00:00Z"):
         return self.item("deliver", {"event_id": id_, "kind": "mail.received", "virtual_now": at,
@@ -811,3 +825,19 @@ def test_a_stop_that_comes_before_the_run_is_open_still_holds(run):
     r.s.world.halted = True
     r.s.open()
     assert r.s.world.halted
+
+
+def test_a_new_key_in_the_middle_of_a_run_is_taken_and_the_call_goes_out_once(run):
+    r = run()
+    r.world.token = "new-token"
+    with pytest.raises(AuthFailed):  # the key we keep is still the old one: one try, no loop
+        r.s.world.raw("world_channel_send", channel_id="p1_cto_email", idempotency_key="k0", payload={})
+    before = r.world.refused
+    assert r.start("new-token") == {"accepted": True}
+    r.s.world.raw("world_channel_send", channel_id="p1_cto_email", idempotency_key="k1", payload={})
+    now = r.world.refused
+    assert now > before  # refused with the old key, then sent with the new one
+    assert [a["idempotency_key"] for a in r.world.wrote("world_channel_send")].count("k1") == 1
+    assert "k0" not in [a["idempotency_key"] for a in r.world.wrote("world_channel_send")]
+    r.s.world.raw("crm_list_leads")
+    assert r.world.refused == now  # the new connection stays

@@ -30,5 +30,5 @@ Each scenario of the interim market world became one eval case. The table shows 
 
 ## Not proven here
 - s1 failed with real models: 1 of 3 orders was accepted. The second reader refused a true line about the customer's order, and the pilot agent asked more questions where it should have ordered. Both agent records were changed. The new ones have not been run live yet.
-- s3 uses a stand-in service that reads its key again. The Sim Hours adapter keeps the key it was opened with, so the case does not cover it.
+- s3 uses a stand-in service that reads its key again. The Sim Hours adapter does the same since 26 December, with its own test. No real run has changed a key yet.
 - The first version, v0, was built after the fixes. Its faults are those of the scenarios, so failing its own cases is expected. The three real commits are the stronger evidence.

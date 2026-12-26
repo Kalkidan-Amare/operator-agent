@@ -39,19 +39,38 @@ class World:
 
     """Repeating a write is safe: the world replays its answer for the same idempotency_key, so lookup() knows nothing."""
 
-    def __init__(self, url: str, token: str, log, make=Mcp):
-        head = {"Authorization": f"Bearer {token}"}
-        self.mcp, self.slow, self.log = make(url, head, 40), make(url, head, 100), log
+    def __init__(self, key, log, make=Mcp):
+        """key() reads the address and the token of this run from where they are kept."""
+        self.key, self.make, self.log, self.key_lock = key, make, log, threading.Lock()
+        self.connect(key())
         self.halted = False
         self.store = self.registry = None
         self.channels: list[dict] = []
         self.owner_person = self.client = ""
 
+    def connect(self, now: dict) -> None:
+        head = {"Authorization": f"Bearer {now['token']}"}
+        self.link = now, self.make(now["url"], head, 40), self.make(now["url"], head, 100)  # one step: other threads read it
+
+    def ask(self, tool: str, args: dict) -> dict:
+        """A refused key is read again. Only a new one is tried, and only once."""
+        for last in (False, True):
+            used, quick, slow = self.link
+            try:
+                return (slow if tool == "ask_person" else quick).call(tool, args)
+            except McpAuth:
+                with self.key_lock:
+                    if used is self.link[0] and (new := self.key()) != used:
+                        self.connect(new)
+                    if last or used is self.link[0]:
+                        raise
+                self.log("world_key_changed", tool=tool)
+
     def raw(self, tool: str, **args) -> dict:
         if self.halted and tool not in READS:
             raise Stopped("the owner stopped the run")
         try:
-            got = (self.slow if tool == "ask_person" else self.mcp).call(tool, args)
+            got = self.ask(tool, args)
         except McpAuth as exc:
             raise AuthFailed(str(exc)) from None
         except (McpDown, McpError) as exc:
@@ -529,8 +548,7 @@ class Session:
     def __init__(self, folder: Path, log: Log, models, make=Mcp, workers: int = 3):
         self.dir, self.log, self.models, self.workers = folder, log, models, workers
         self.info = json.loads((folder / "session.json").read_text())
-        key = json.loads((folder / "world.key").read_text())
-        self.world = World(key["url"], key["token"], log, make)
+        self.world = World(lambda: json.loads((folder / "world.key").read_text()), log, make)
         self.wake, self.asked, self.closed = threading.Event(), threading.Event(), threading.Event()
         self.lock = threading.RLock()
         self.ex: Executor | None = None
@@ -540,11 +558,18 @@ class Session:
     def create(cls, root: Path, args: dict, log: Log, models, make=Mcp, **kw) -> "Session":
         folder = root / slug(args["run_id"])
         folder.mkdir(parents=True, exist_ok=True)
-        with os.fdopen(os.open(folder / "world.key", os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
-            json.dump({"url": args["world"]["mcp_url"], "token": args["world"]["operator_token"]}, f)
+        cls.keep_key(folder, args["world"])
         keep = {k: args.get(k) for k in ("run_id", "client_name", "brief", "goal", "products", "owner_brief_id", "virtual_now")}
         (folder / "session.json").write_text(j(keep))
         return cls(folder, log, models, make, **kw)
+
+    @staticmethod
+    def keep_key(folder: Path, world: dict) -> None:
+        """Written beside and moved in one step, so a reader never sees half a key."""
+        new = folder / f"world.key.{threading.get_ident()}"
+        with os.fdopen(os.open(new, os.O_WRONLY | os.O_CREAT | os.O_TRUNC, 0o600), "w") as f:
+            json.dump({"url": world["mcp_url"], "token": world["operator_token"]}, f)
+        os.replace(new, folder / "world.key")
 
     # start
     def open(self) -> None:
@@ -1017,6 +1042,9 @@ class App:
             return {"ok": True}
         if tool == "start_session":
             if a.get("world"):  # a contract check may come without one
+                folder = self.root / slug(a.get("run_id") or run_id)
+                if (folder / "world.key").exists():  # the run is known: a later copy can bring a new key
+                    Session.keep_key(folder, a["world"])
                 self.start(a.get("run_id") or run_id, a, until)
             return self.shapes["start_session"]
         s = self.session(run_id)
