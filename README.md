@@ -19,7 +19,15 @@ scripts/test.sh                              # all tests, about 30 s, no key nee
 The env file holds the model keys (`GEMINI_API_KEY`, `NVIDIA_API_KEY`). It stays outside the repository.
 The real sales week writes `traces/` and `memory/week-1` to `week-4`. It can be stopped at any time. The same command goes on from there.
 
-To play a Sim Hours run: put the relay key in `var/relay.key`, start `.venv/bin/python -m opagent.play <env file>`, then start the run on the Sim Hours page.
+The owner's own commands, for a system that runs or stands still:
+
+```
+.venv/bin/python -m opagent.owner var/week-live stop "why"               # nothing leaves from now on
+.venv/bin/python -m opagent.owner var/week-live resume
+.venv/bin/python -m opagent.owner var/week-live forget <prospect> "why"  # erase what we hold, never write again
+```
+
+To play a Sim Hours run: put the relay key in `var/relay.key` (nothing else is needed), start `.venv/bin/python -m opagent.play <env file>`, then start the run on the Sim Hours page.
 
 ## Where things are
 | Path | What it holds |

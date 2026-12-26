@@ -27,8 +27,8 @@ Terms:
 | In our tests, an approval that arrives twice leads to one refund. | `no-double-refund` | [test_direct.py](evidence/delivery-harness/tests/test_direct.py), line 89 | 2026-12-18 |
 | In our tests, a refund above the limit without approval is refused by code. | `money-limit` | [test_direct_money.py](evidence/delivery-harness/tests/test_direct_money.py), line 28 | 2026-12-18 |
 | In our tests, when one model provider is down the harness uses another. | `model-fallback` | [test_model_fallback.py](evidence/delivery-harness/tests/test_model_fallback.py), line 31 | 2026-12-18 |
-| In our latest graded simulation, the service it built got 38 of 42 cases right. An earlier attempt at the same scenario got 19 of 42. | `latest-run` | [graded-run-summary.json](evidence/delivery-harness/graded-run-summary.json), axis outcome_correctness; docs/INTERVIEW.md line 11 | 2026-12-18 |
-| In the latest graded simulation, 312 of 312 deliveries were handled once, and 311 of 312 in time. | `exactly-once` | [INTERVIEW.md](evidence/delivery-harness/docs/INTERVIEW.md), lines 14 and 15 | 2026-12-18 |
+| In our latest graded simulation, the service it built got 38 of 42 cases right. An earlier attempt at the same scenario got 19 of 42. | `latest-run` | [graded-run-summary.json](evidence/delivery-harness/graded-run-summary.json), axis outcome_correctness; earlier-run-summary.json for the earlier attempt | 2026-12-18 |
+| In the latest graded simulation, 312 of 312 deliveries were handled once, and 311 of 312 in time. | `exactly-once` | [graded-run-summary.json](evidence/delivery-harness/graded-run-summary.json), axes exactly_once and availability | 2026-12-18 |
 | It has released 16 change orders in test runs: 4 in graded simulations and 12 in local practice. | `changes-released` | [release-counts.json](evidence/delivery-harness/release-counts.json), releases.jsonl | 2026-12-18 |
 
 What it does not do, and what is not proven:

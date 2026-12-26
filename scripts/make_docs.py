@@ -60,7 +60,7 @@ def agents(r: Registry) -> str:
     for a in r.all("agent"):
         m = a["memory"]
         out += ["", f"### {a['id']}", "",
-                f"Wakes on: {', '.join(a['triggers']) or 'each mail and template before it leaves'}. The parts together: at most {a['budget']['context_tokens']} tokens. "
+                f"Wakes on: {', '.join(a['triggers']) or 'each mail and template before it leaves'}. The parts of the first message together: at most {a['budget']['context_tokens']} tokens. "
                 f"Model: {a['model']['name']}, then {', '.join(a['model'].get('fallback', [])) or 'none'}.", "",
                 "| Part | Most tokens | Never cut | Why it is there |", "|---|---|---|---|"]
         out += [f"| {p['source']} | {p['max_tokens']} | {'yes' if p.get('must_fit') else ''} | {p['why']} |" for p in a["context"]["parts"]]

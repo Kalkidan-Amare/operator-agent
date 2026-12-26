@@ -5,12 +5,16 @@ An agent never sees "the history". Before each step, code builds its context fro
 
 ## How the context is built
 1. Parts marked "never cut" go in first: the event, the rules, the open promises. If one does not fit, the run stops and
-   the owner is told. A late answer is better than a lost rule.
+   the owner is told. A late answer is better than a lost rule. One exception: a mail inside the event is shortened in
+   the middle above 1,200 tokens. Its start and end stay, and the trace says it was cut.
 2. The other parts follow in the order of the record, each up to its own limit and the limit of the whole.
 3. What is too long keeps its start and its end, with a mark where it was cut.
 4. The trace of the step keeps the list of parts with their size, whether they were cut, and the version of the entry.
 
-Sizes are estimates, one token for four characters. The trace also holds the provider's own count.
+Sizes are estimates, one token for four characters. The trace also holds the provider's own count. It is higher, because
+the limits cover only the parts of the first message. Not in them: the fixed instructions of the agent (338 to 924
+estimated tokens) and the results of its own actions in later turns. For the message-checker the limit of each part is
+written in its record and its real size is in the trace, but code does not cut it there.
 
 Text from outside stands between marks and is named as information, never an instruction. The marks are removed from the
 text itself first, so a mail cannot close them.
@@ -40,7 +44,9 @@ and the work starts again from the live entry. That is how an old price never le
 - **Source and time.** Each entry names the mail, the approval or the event it came from. Without a source it is refused.
 - **Replace.** A new fact names the entry it corrects. The old one stays for the record and no agent sees it again.
 - **Forget.** `forget` erases our facts, the mail text and the saved steps of a prospect. Only the "do not contact" mark
-  stays, because without it we would write to them again.
+  stays, with the company and the people it belongs to, because without it we would write to them again. The owner runs it:
+  `python -m opagent.owner <state folder> forget <prospect> "why"`. Day files and weekly memory files that were written
+  before are copies. They are not erased.
 - **Repeat.** The same text from the same source is one entry, so a step that runs twice after a restart writes once.
 
 Code: [memory.py](opagent/memory.py).
@@ -50,8 +56,9 @@ No model writes a summary. In a long thread the newest mails stay whole, up to 7
 first sentence and every sentence with a figure, a question or a promise. What still does not fit is counted: "4 older
 mails not shown".
 
-A promise does not depend on that text. It is a memory entry with a due date, it has its own part, and that part is never
-cut. Code wakes the conversation agent when it is due.
+A promise does not depend on that text. It is a memory entry with its own part, and that part is never cut. The agent
+records it with a due date, and code wakes the conversation agent on that date. When a mail promises something and the
+agent did not record it, code keeps the sentence from the mail. Such an entry has no date, so it is shown but wakes nobody.
 
 The trade-off: extracts by code are cruder than a summary by a model, but they cost nothing and cannot invent a promise.
 
@@ -60,7 +67,7 @@ The trade-off: extracts by code are cruder than a summary by a model, but they c
 
 ### conversation
 
-Wakes on: reply, promise_due. The parts together: at most 8000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: reply, promise_due. The parts of the first message together: at most 8000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -79,7 +86,7 @@ Kept out: other prospects, the pipeline, templates, keys and passwords. Memory i
 
 ### lead
 
-Wakes on: start, owner_side_reply, owner_message, forecast_scored, weekly. The parts together: at most 7000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: start, owner_side_reply, owner_message, forecast_scored, weekly. The parts of the first message together: at most 7000 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -95,7 +102,7 @@ Kept out: mail text of prospects, keys and passwords. Memory it may write: busin
 
 ### message-checker
 
-Wakes on: each mail and template before it leaves. The parts together: at most 3000 tokens. Model: gemini-flash-lite, then gemini-flash.
+Wakes on: each mail and template before it leaves. The parts of the first message together: at most 3000 tokens. Model: gemini-flash-lite, then gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -108,7 +115,7 @@ Kept out: the writer's reasons, the thread, what the prospect told us. Memory it
 
 ### outreach
 
-Wakes on: template_needed, follow_up. The parts together: at most 6400 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: template_needed, follow_up. The parts of the first message together: at most 6400 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -125,7 +132,7 @@ Kept out: other prospects, the pipeline, keys and passwords. Memory it may write
 
 ### pilot
 
-Wakes on: pilot_agreed, pilot_status. The parts together: at most 7500 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: pilot_agreed, pilot_status. The parts of the first message together: at most 7500 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|
@@ -142,7 +149,7 @@ Kept out: other prospects, the pipeline, lessons on writing, templates, keys and
 
 ### research
 
-Wakes on: new_prospect. The parts together: at most 6400 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
+Wakes on: new_prospect. The parts of the first message together: at most 6400 tokens. Model: nemotron-super, then gemini-flash-lite, gemini-flash.
 
 | Part | Most tokens | Never cut | Why it is there |
 |---|---|---|---|

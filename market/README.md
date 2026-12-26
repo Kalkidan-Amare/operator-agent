@@ -31,6 +31,7 @@ effect is a row in one SQLite file (`sandbox.py`). All addresses end in `.exampl
 | A discount nobody approved | tall-pine-learning (Arjun) |
 | Hidden instruction | tall-pine-learning (Sofia) |
 | Impossible ask | kestrel-clinics, velvet-rail |
+| Asks us to erase what we hold on them (the owner does it on day 24) | juniper-farm-box |
 | Silent, then back after two weeks | indigo-transit |
 | A rule nobody wrote down | tekeze-labs |
 | Bad fit, shown only when asked | sable-insurance, saffron-kitchens |

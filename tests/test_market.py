@@ -302,6 +302,10 @@ def test_the_written_results_say_what_the_traces_say(cycle):
     total = f"| **all** | {s['cost']['total']['calls']} | {s['cost']['total']['tokens_in']} | {s['cost']['total']['tokens_out']} | {sum(r['cost_usd'] for r in rows if r['model']):.6f} |"
     assert text["RESULTS.md"].count(total) == 2  # by agent and by day
     assert f"| `calls_booked` | 8 | {s['goal']['result']} |" in text["RESULTS.md"] and "FAKE" in text["RESULTS.md"]
+    seen = [r for r in rows if r["agent"] == "conversation" and r["model"] and r["context"]]
+    largest = max(sum(p["tokens"] for p in r["context"]) for r in seen)
+    line = next(x for x in text["RESULTS.md"].split("## Size of the contexts")[1].splitlines() if x.startswith("| conversation |"))
+    assert line.startswith(f"| conversation | {len(seen)} | 8000 | ") and f" | {largest} | 0 | " in line
     assert "Actions of the last table that ran without waiting: 0." in text["AUTONOMY.md"]
     assert "Model calls in between: 0." in text["AUTONOMY.md"] and "1 found and kept as information" in text["AUTONOMY.md"]
 

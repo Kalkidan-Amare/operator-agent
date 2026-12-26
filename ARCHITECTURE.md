@@ -38,7 +38,7 @@ from the approved template, and follow-ups, due promises and order states are ch
 | The lead is separate | It can change prices and rules, so it must not be the one that reads mail from outside |
 | Research is separate | It sees every live product and no mail. A misfit is stopped before anyone writes |
 | Conversation and pilot are separate | An order needs the whole need and no sales talk. The one who sells cannot order |
-| The checker is separate, on another model | A writer does not see its own unsupported claim |
+| The checker is separate. Code never lets it run on the model that wrote the mail | A writer does not see its own unsupported claim |
 | Outreach writes one template, not 30 mails | The owner approves one text. One model call serves every prospect |
 | No agent for opt-outs, first mails, timing | Code does it the same way each time and at no cost |
 
@@ -53,6 +53,12 @@ place. After a crash the event goes back to "new" and the run goes on at the sav
 Everything that leaves is first a row in the outbox: `waiting -> intent -> sending -> confirmed`, or `refused`, or `void`.
 The key comes from the meaning, such as `call:<prospect>`, never from the run. "Sending" is saved before the call. After a
 crash the row is looked up at the service, or sent again with the same key.
+
+## What differs in Sim Hours
+The same agents and checks run there through an adapter ([simhours.py](opagent/simhours.py)). Three things are not the same:
+- What the owner's people say becomes a rule at once, in their own words. In the sales week a learned rule waits for the owner.
+- Questions to the owner's people go straight to the world, not through the outbox.
+- The world has many more rules, so the `rules` part may hold 6,500 tokens there.
 
 ## Policy tiers
 | Tier | What happens | Examples |

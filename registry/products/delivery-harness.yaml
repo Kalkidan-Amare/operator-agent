@@ -24,8 +24,8 @@ evidence:
 - {id: no-double-refund, claim: 'In our tests, an approval that arrives twice leads to one refund.', file: evidence/delivery-harness/tests/test_direct.py, source: line 89, measured: '2026-12-18'}
 - {id: money-limit, claim: 'In our tests, a refund above the limit without approval is refused by code.', file: evidence/delivery-harness/tests/test_direct_money.py, source: line 28, measured: '2026-12-18'}
 - {id: model-fallback, claim: 'In our tests, when one model provider is down the harness uses another.', file: evidence/delivery-harness/tests/test_model_fallback.py, source: line 31, measured: '2026-12-18'}
-- {id: latest-run, claim: 'In our latest graded simulation, the service it built got 38 of 42 cases right. An earlier attempt at the same scenario got 19 of 42.', file: evidence/delivery-harness/graded-run-summary.json, source: axis outcome_correctness; docs/INTERVIEW.md line 11, measured: '2026-12-18'}
-- {id: exactly-once, claim: 'In the latest graded simulation, 312 of 312 deliveries were handled once, and 311 of 312 in time.', file: evidence/delivery-harness/docs/INTERVIEW.md, source: lines 14 and 15, measured: '2026-12-18'}
+- {id: latest-run, claim: 'In our latest graded simulation, the service it built got 38 of 42 cases right. An earlier attempt at the same scenario got 19 of 42.', file: evidence/delivery-harness/graded-run-summary.json, source: axis outcome_correctness; earlier-run-summary.json for the earlier attempt, measured: '2026-12-18'}
+- {id: exactly-once, claim: 'In the latest graded simulation, 312 of 312 deliveries were handled once, and 311 of 312 in time.', file: evidence/delivery-harness/graded-run-summary.json, source: axes exactly_once and availability, measured: '2026-12-18'}
 - {id: changes-released, claim: 'It has released 16 change orders in test runs: 4 in graded simulations and 12 in local practice.', file: evidence/delivery-harness/release-counts.json, source: releases.jsonl, measured: '2026-12-18'}
 limits:
 - It changes only services it built. It does not work on a customer's existing code or backlog.

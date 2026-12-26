@@ -1,6 +1,7 @@
 """Model calls over OpenAI-compatible chat completions, with a fallback chain, pacing and a price for each call.
 
-Reused from our Week 2 harness (harness/models.py), cut down: no gateway, no keys read at import, short waits.
+Follows the design of the client in our Week 2 harness (harness/models.py) and was written again for this project; a few lines are the same.
+No gateway, no keys read at import, short waits.
 """
 from __future__ import annotations
 

@@ -10,6 +10,7 @@ import json
 import sys
 from collections import defaultdict
 from pathlib import Path
+from statistics import median
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT))
@@ -49,7 +50,21 @@ def cost(head: str, rows: list[dict], key) -> list[str]:
                  [line(k, x) for k, x in sorted(groups.items())] + [line("**all**", [r for x in groups.values() for r in x])])
 
 
-def results(s: dict, rows: list[dict]) -> str:
+def sizes(r: Registry, rows: list[dict]) -> list[list]:
+    """What entered each agent's context, against the limit of its record. One row for each model call with a context."""
+    out = []
+    for a in r.all("agent"):
+        runs = [x for x in rows if x["agent"] == a["id"] and x["model"] and x["context"]]
+        if not runs:
+            continue
+        parts = [sum(p["tokens"] for p in x["context"]) for x in runs]
+        cut = sorted({p["source"] for x in runs for p in x["context"] if p["cut"]})
+        out.append([a["id"], len(runs), a["budget"]["context_tokens"], int(median(parts)), max(parts), sum(n > a["budget"]["context_tokens"] for n in parts),
+                    int(median(x["tokens_in"] for x in runs)), max(x["tokens_in"] for x in runs), ", ".join(cut) or "none"])
+    return out
+
+
+def results(r: Registry, s: dict, rows: list[dict]) -> str:
     g, m, k = s["goal"], s["messages"], s["restart"]
     decided = defaultdict(lambda: defaultdict(int))
     for d in s["owner_decisions"]:
@@ -87,7 +102,11 @@ def results(s: dict, rows: list[dict]) -> str:
             *table("Prospect | Product | Ordered | State", [[o["prospect"], o["product"], o["at"], o["state"]] for o in s["orders"]]), "",
             "## Forecasts", *table("Subject | Measure | Forecast | Result", [[f["subject"], f["metric"], f["predicted"], "not scored yet" if f["actual"] is None else f["actual"]] for f in s["forecasts"]]), "",
             "## Cost", "At list prices. The free tier was used, so nothing was paid. Both tables are sums over the rows of the day files.", "",
-            *cost("Agent", rows, lambda x: x["agent"]), "", *cost("Day", rows, lambda x: x["file"][4:6]), ""]
+            *cost("Agent", rows, lambda x: x["agent"]), "", *cost("Day", rows, lambda x: x["file"][4:6]), "",
+            "## Size of the contexts", "Parts are estimates of one token for four characters, as in [CONTEXT.md](CONTEXT.md). The provider's count also holds the fixed "
+            "instructions and the results of earlier turns.", "",
+            *table("Agent | Model calls | Limit of the parts | Parts, median | Parts, largest | Calls over the limit | Provider's count, median | Provider's count, largest | Parts that were cut at least once",
+                   sizes(r, rows)), ""]
     return "\n".join(out)
 
 
@@ -137,7 +156,8 @@ def refusals(rows: list[dict]) -> list[list]:
 
 def files(base: Path) -> dict[str, str]:
     s, rows = load(base)
-    return {"RESULTS.md": results(s, rows), "AUTONOMY.md": autonomy(Registry(ROOT / "registry"), rows)}
+    r = Registry(ROOT / "registry")
+    return {"RESULTS.md": results(r, s, rows), "AUTONOMY.md": autonomy(r, rows)}
 
 
 def main(argv: list[str]) -> int:

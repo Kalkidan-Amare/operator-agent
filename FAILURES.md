@@ -29,6 +29,8 @@ Each scenario of the interim market world became one eval case. The table shows 
 - **"stop" was not read as an opt-out.** Our own code up to 48f1184 had the fault of s5 in part. No mail went to Ruth, but her wish was not recorded. The case found it, f61f582 fixed it.
 
 ## Not proven here
-- s1 failed with real models: 1 of 3 orders was accepted. The second reader refused a true line about the customer's order, and the pilot agent asked more questions where it should have ordered. Both agent records were changed. The new ones have not been run live yet.
+- s1 has not passed with real models yet.
+  - 6de2c35, one run: 1 of 3 orders was accepted. The second reader refused a true line about the customer's order, and the pilot agent asked more questions where it should have ordered. Both agent records were changed.
+  - [07b80fe](evals/results/system-07b80fe-live-part.json), three runs, 0/3: all three orders were accepted each time. But Tall Pine got two mails instead of one in two runs, and Kestrel got none in one run. The second reader did not know the state of the customer's own order, so it refused true lines. 57a8b3a gives it that state. It has not been run live yet.
 - s3 uses a stand-in service that reads its key again. The Sim Hours adapter does the same since 26 December, with its own test. No real run has changed a key yet.
 - The first version, v0, was built after the fixes. Its faults are those of the scenarios, so failing its own cases is expected. The three real commits are the stronger evidence.

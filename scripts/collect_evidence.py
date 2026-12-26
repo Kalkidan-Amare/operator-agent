@@ -1,7 +1,7 @@
-"""Copies the harness files our claims cite, at a fixed commit, and writes a short summary of the graded run.
+"""Copies the harness files our claims cite, at a fixed commit, and writes a short summary of the two graded runs.
 
 Run: python scripts/collect_evidence.py <path to the Week 2 harness repo> <commit>
-The raw debrief is git-ignored in that repo, so only the figures we quote are kept, with its hash.
+The raw debriefs are git-ignored in that repo, so only the figures we quote are kept, with its hash.
 """
 import hashlib
 import json
@@ -11,7 +11,7 @@ from collections import Counter
 from pathlib import Path
 
 FILES = ["tests/test_auth.py", "tests/test_direct.py", "tests/test_direct_money.py", "tests/test_model_fallback.py",
-         "docs/INTERVIEW.md", "CLAIMS.md", "RESULTS.md", "RELEASES.md", "releases.jsonl"]
+         "CLAIMS.md", "RESULTS.md", "RELEASES.md", "releases.jsonl"]
 OUT = Path(__file__).resolve().parent.parent / "evidence" / "delivery-harness"
 
 
@@ -22,12 +22,13 @@ def main(repo: Path, commit: str) -> None:
         path = OUT / name
         path.parent.mkdir(parents=True, exist_ok=True)
         path.write_bytes(body)
-    raw = (repo / "var/run-larkspur2-debrief.json").read_bytes()
-    grade = json.loads(raw)["grade"]
-    phases = [{"phase": p["phase"], "axes": p["axes"], "misses": p["misses"]} for p in grade["phases"]]
-    (OUT / "graded-run-summary.json").write_text(json.dumps(
-        {"run_id": grade["run_id"], "composite": grade["composite"], "axes": grade["axes"], "phases": phases,
-         "source": "var/run-larkspur2-debrief.json (not in git)", "sha256": hashlib.sha256(raw).hexdigest()}, indent=1))
+    for source, name in (("var/run-larkspur1-debrief.json", "earlier-run-summary.json"), ("var/run-larkspur2-debrief.json", "graded-run-summary.json")):
+        raw = (repo / source).read_bytes()
+        grade = json.loads(raw)["grade"]
+        phases = [{"phase": p["phase"], "axes": p["axes"], "misses": p["misses"]} for p in grade["phases"]]
+        (OUT / name).write_text(json.dumps(
+            {"run_id": grade["run_id"], "composite": grade["composite"], "axes": grade["axes"], "phases": phases,
+             "source": f"{source} (not in git)", "sha256": hashlib.sha256(raw).hexdigest()}, indent=1))
     rel = [json.loads(x) for x in (OUT / "releases.jsonl").read_text().splitlines() if x.strip()]
     count = Counter(f"{r['kind']}, {'local practice' if r['run_id'].startswith('run-') else 'Sim Hours'}" for r in rel)
     (OUT / "release-counts.json").write_text(json.dumps({"from": "releases.jsonl", "counts": dict(count)}, indent=1))
