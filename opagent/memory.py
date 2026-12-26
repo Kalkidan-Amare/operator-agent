@@ -59,8 +59,11 @@ class Memory:
                        prospect_id)
             company = self.s.row("SELECT company FROM prospects WHERE id=?", prospect_id)["company"]
             named = re.compile(rf"(?<![\w-])(?:{re.escape(prospect_id)}|{re.escape(company)})(?![\w-])", re.I)
-            for r in self.s.rows("SELECT key, args, state FROM outbox WHERE tool IN ('tell_owner','request_approval') AND state<>'sending'"):
-                if named.search(r["args"]):  # a note about them that has not left yet does not leave
+            longer = [o["company"] for o in self.s.rows("SELECT company FROM prospects WHERE id<>?", prospect_id) if company.lower() in o["company"].lower()]
+            others = re.compile("|".join(map(re.escape, sorted(longer, key=len, reverse=True))) or r"(?!)", re.I)  # "Zeta Labs" is not "Zeta"
+            for r in self.s.rows("SELECT key, args, state FROM outbox WHERE tool IN ('tell_owner','request_approval') AND state<>'sending' "
+                                 "AND (prospect_id IS NULL OR prospect_id=?)", prospect_id):
+                if named.search(others.sub("", r["args"])):  # a note about them that has not left yet does not leave
                     self.s.run("UPDATE outbox SET args='{}', state=? WHERE key=?", "void" if r["state"] in ("waiting", "intent") else r["state"], r["key"])
             self.s.run("UPDATE memory SET text='', source='erased', forgotten_at=? WHERE scope='business' AND forgotten_at IS NULL AND source IN "
                        "(SELECT a.id FROM approvals a JOIN outbox o ON o.key=a.key WHERE o.prospect_id=?)", at, prospect_id)

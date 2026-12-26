@@ -459,3 +459,44 @@ def test_no_second_model_means_the_owner_reads_the_mail(tmp_path):
     talk(ex)
     ex.drain()
     assert ex.s.row("SELECT state FROM outbox WHERE tool='send_message'")["state"] == "waiting"
+
+
+def test_forget_leaves_the_notes_of_a_company_with_a_longer_name(tmp_path):
+    ex = build(tmp_path)
+    for id_, company in (("z", "Zeta"), ("zl", "Zeta Labs")):
+        ex.add_prospect(id_, company, [{"id": id_ + "1", "name": "Zoe", "role": "CTO"}], {})
+    ex.a._tell("note-z", "Zeta wants a call")
+    ex.a._tell("note-zl", "Zeta Labs wants a call")
+    ex.a._queue("ask-zl", "request_approval", {"prospect": "zl", "details": "like Zeta"})
+    ex.forget("z", ex.r.owner()["id"], "they asked")
+    assert {k: state(ex, k) for k in ("note-z", "note-zl", "ask-zl")} == {"note-z": "void", "note-zl": "intent", "ask-zl": "intent"}
+
+
+def test_no_promise_is_a_source_for_a_price_and_its_other_figures_stay(tmp_path):
+    ex = build(tmp_path)
+    ex.m.write("prospect", "p1", "commitment", "A pilot at 777 USD, we answer in 23 days", "m1", "conversation", status="open")
+    assert ex.p.check_text("The pilot is 777 USD.", [], "p1", "conversation")
+    assert not ex.p.check_text("We answer in 23 days.", [], "p1", "conversation")
+
+
+def test_a_public_figure_reaches_the_check_as_theirs_only(tmp_path):
+    ex = build(tmp_path)
+    ex.add_prospect("pub", "Public Co", [{"id": "b1", "name": "Bo", "role": "CTO"}], {"public": "110 old tickets"})
+    assert not ex.p.check_text("Your team has 110 old tickets.", [], "pub", "conversation")
+    assert ex.p.check_text("We closed 110 tickets.", [], "pub", "conversation")
+
+
+def test_a_promise_to_send_only_something_is_kept(tmp_path):
+    ex = build(tmp_path)
+    ex.a._kept_promises({"prospect_id": "p1", "event_id": None, "key": "k"}, "I will send only the two records you asked for.")
+    assert [k["source"] for k in ex.m.open_commitments("p1")] == ["out:k"]
+
+
+def test_two_long_rules_that_differ_only_at_the_end_are_both_told(tmp_path):
+    base = "Never write to a prospect about the harness before the owner has read the mail and has agreed to it on a day like "
+    rules = [("set_rule", {"scope": "business", "text": base + day}) for day in ("Monday.", "Friday.")]
+    ex = build(tmp_path, {"owner_message": [say(*rules)]})
+    ex.add_event("o1", "owner_message", None, {"from": "selam-tadesse", "body": f"{base}Monday. {base}Friday."})
+    ex.drain()
+    told = str([r["args"] for r in ex.s.rows("SELECT args FROM outbox WHERE key LIKE 'told:set_rule:%'")])
+    assert "Monday." in told and "Friday." in told

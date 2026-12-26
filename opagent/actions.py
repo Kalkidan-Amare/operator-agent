@@ -73,7 +73,7 @@ AGAIN = ("book_call", "order_pilot")  # after a service's no, other args are a n
 DONE_ORDERS = ("live", "released", "completed", "done", "failed", "cancelled", "rejected")
 
 
-PROMISE = re.compile(r"\b(?:I|we)(?:'ll| will| am going to| are going to) (?!(?:\w+ )?(?:not|never|only|no longer)\b)(?:\w+ ){0,2}?"
+PROMISE = re.compile(r"\b(?:I|we)(?:'ll| will| am going to| are going to) (?!(?:\w+ )?(?:not|never|no longer)\b|only\b)(?:\w+ ){0,2}?"
                      r"(?:send|share|check|ask|come back|get back|write|tell|let you know|find out|follow up|look into|prepare)\b", re.I)
 
 

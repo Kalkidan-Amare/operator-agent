@@ -143,3 +143,26 @@ def test_a_public_figure_is_theirs_and_never_ours():
         assert check_message(good, [p], []), good
     for bad in ("We have 110 customers.", "We closed 110 tickets for a customer last month."):
         assert check_message(bad, [p], [], facts="110 old tickets"), bad
+
+
+@pytest.mark.parametrize("bad", [
+    "Used by Stripe.", "Trusted by leading fintechs.", "Like your team, five customers use it.", "No risk, five customers use it.",
+    "Did you know five banks use it?", "Many customers use the harness.", "Our customers love it.", "Three teams use it every day.",
+    "The harness has 300 customers.", "300 companies run on the harness.", "As you know, 300 companies run on the harness."])
+def test_a_claim_about_other_users_is_refused(bad):
+    p = Registry(Path(__file__).resolve().parents[1] / "registry").get("product", "delivery-harness")
+    assert check_message(bad, [p], [], inbound="We are 300 people.")
+
+
+@pytest.mark.parametrize("good", [
+    "At least one user must approve each refund.", "A refund needs a yes from one user.", "Two teams can share the pilot.",
+    "We can start with one of the teams.", "I read that the team has 110 old tickets.", "Two of your clients use it in the test.",
+    "You would be our first customer.", "It is used by your team.", "The test data is used by the nightly import job."])
+def test_an_honest_mail_about_users_and_teams_passes(good):
+    p = Registry(Path(__file__).resolve().parents[1] / "registry").get("product", "delivery-harness")
+    assert not check_message(good, [p], [], facts="110 old tickets")
+
+
+def test_the_product_never_takes_the_readers_public_figure():
+    p = Registry(Path(__file__).resolve().parents[1] / "registry").get("product", "delivery-harness")
+    assert check_message("The harness closed 110 tickets.", [p], [], facts="110 old tickets")

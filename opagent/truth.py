@@ -20,9 +20,13 @@ SECRET = re.compile(r"(?i)\b(?:sk|nvapi|AIza|ghp|xox[bap])[-_]?[A-Za-z0-9_\-]{12
 RATIO = re.compile(rf"\b({_NUM})\s*(?:of|out of|/)\s*({_NUM})\b", re.I)
 _WHO = r"(?:customers?|clients?|users?|companies|teams|banks|hospitals|firms|businesses)"
 _ROW = r"(?!\s+(?:records?|rows?|names?|ids?|tables?|data|lists?|types?|fields?|mails?|requests?)\b)"  # "one customer record" counts records
-OTHERS = re.compile(rf"(?<!first )\b({_NUM}|{_WORD})\s+(?:[\w-]+\s+){{0,2}}?{_WHO}\b{_ROW}", re.I)
-USED_BY = re.compile(rf"\b(?:used|trusted|chosen) by (?:[\w-]+\s+){{0,3}}?{_WHO}\b{_ROW}|"
-                     rf"\b{_WHO}\b[^.]{{0,20}}\b(?:uses?|runs?|trusts?|rel(?:y|ies) on) (?:it|us|this|our)\b", re.I)
+OTHERS = re.compile(rf"(?<!first )\b({_NUM}|{_WORD})\s+(?:[\w-]+\s+){{0,2}}?({_WHO})\b{_ROW}", re.I)
+_USE = r"\b(?:uses?|using|runs? on|trusts?|rel(?:y|ies) on|runs?|loves?) (?:it|us|this|our|the harness)\b"
+USES = re.compile(rf"{_USE}|\bruns? on\b|\bwe (?:already |now )?(?:have|serve|support)\b", re.I)
+_PART = r"(?:the|an?|your|each|one)\s+(?:[\w-]+\s+){0,2}?(?:jobs?|services?|systems?|scripts?|tools?|agents?|process|apps?|code|harness)\b"
+USED_BY = re.compile(rf"\b(?:used|trusted|chosen) by\s+(?!{_PART})(?:[\w-]+\s+){{0,3}}?[\w-]+|\b{_WHO}\b[^.]{{0,20}}?{_USE}|"
+                     r"\bour (?!first\b)(?:[\w-]+ ){0,2}?(?:customers|clients|users)\b", re.I)
+CLAUSE = re.compile(r"[,;:]\s|\s-\s")
 FREE_DISCOUNT = re.compile(r"\b(discount|free of charge|for free|no charge|waive|half price|half off)\b", re.I)
 
 
@@ -53,6 +57,10 @@ def figures(text: str) -> list[tuple[float, str, str]]:
     return out
 
 
+def without_money(text: str) -> str:
+    return FIGURE.sub(lambda m: "" if any(k == "money" for _, k, _ in figures(m[0])) else m[0], text)
+
+
 def allowed_text(product: dict, claim_ids: list[str], extra: list[str] = ()) -> str:
     """Every sentence the live entry lets us repeat."""
     o = product["offer"]
@@ -78,6 +86,7 @@ def check_message(body: str, products: list[dict], claim_ids: list[str], inbound
     bad += [f"the word {w!r} is forbidden by an owner rule" for w in forbidden if re.search(rf"\b{re.escape(w.lower())}\b", low)]
     bad += [f"names another prospect: {n}" for n in other_names if len(n) > 3 and re.search(rf"\b{re.escape(n.lower())}\b", low)]
     ok_text = "\n".join(allowed_text(p, claim_ids, extra) for p in products)
+    names = [p["name"] for p in products]
     ok = {(v, k) for v, k, _ in figures(ok_text)}
     ok_any = {v for v, _ in ok}
     prices = [pr["amount"] for p in products for pr in p["offer"]["prices"]]
@@ -96,7 +105,7 @@ def check_message(body: str, products: list[dict], claim_ids: list[str], inbound
         for v, kind, raw in found:
             if (v, kind) in ok or (kind == "plain" and (v in ok_any or v <= 5 or v in theirs or v in counts)):
                 continue
-            if kind == "plain" and v in public and _of_the_reader(sentence, raw):
+            if kind == "plain" and v in public and _of_the_reader(sentence, raw, names):
                 continue
             if kind == "money" and v in ok_any and v in prices:
                 continue
@@ -107,22 +116,31 @@ def check_message(body: str, products: list[dict], claim_ids: list[str], inbound
             if kind == "money" and v in theirs and re.search(r"\byour budget\b|\byou (?:said|wrote|mentioned)\b", sentence, re.I):
                 continue
             bad.append(f"{raw!r} is not in the live offer or a cited claim")
-        if not sentence.rstrip().endswith("?"):  # who else uses it, also as a small number. "No" counts only before it
-            other = lambda m: not NO.search(sentence[:m.start()]) and not re.search(r"\byour\b", sentence[max(0, m.start() - 20):m.end()], re.I)  # noqa: E731
+        if not sentence.rstrip().endswith("?") or re.search(r"\b(?:did|do) you know\b", sentence, re.I):  # who else uses it, also as a small number
+            other = lambda m: not _not_or_yours(sentence, m)  # noqa: E731
             bad += [f"{m[0]!r} is not in the live offer or a cited claim" for m in OTHERS.finditer(sentence)
-                    if other(m) and m[0].lower() not in ok_text.lower() and not (value(m[1]) in theirs | public and _of_the_reader(sentence, m[0]))]
-            if (m := USED_BY.search(sentence)) and other(m) and not about_users:
-                bad.append(f"speaks of other users without a claim: {m[0]!r}")
+                    if other(m) and m[0].lower() not in ok_text.lower() and not (value(m[1]) in theirs | public and _of_the_reader(sentence, m[0], names))
+                    and (not re.match("user|team", m[2], re.I) or USES.search(sentence))]  # "one user must approve" is a rule, not a claim
+            bad += [f"speaks of other users without a claim: {m[0]!r}" for m in USED_BY.finditer(sentence) if other(m) and not about_users]
         if FREE_DISCOUNT.search(sentence) and not negated and not discounts and "discount" not in " ".join(extra).lower():
             bad.append(f"offers something the owner did not approve: {sentence.strip()[:80]!r}")
     return list(dict.fromkeys(bad))
 
 
-def _of_the_reader(sentence: str, raw: str) -> bool:
-    """"The team has 110 old tickets" is about them. "We have 110 customers" is about us."""
-    if not re.search(r"\b(?:we|our|us|i)\b", sentence, re.I):
+def _not_or_yours(sentence: str, m: re.Match) -> bool:
+    """"No customer uses it" and "your 4 users": a no in the same clause, or a "your" that belongs to the noun."""
+    before = sentence[:m.start()]
+    return bool(NO.search(CLAUSE.split(before)[-1]) or re.search(r"\byour(?:\s+[\w-]+){0,2}\s+$", before, re.I)
+                or re.search(rf"\b(?:of|by)\s+your\s+(?:[\w-]+\s+){{0,2}}?{_WHO}\b|\bby\s+your\b", m[0], re.I))
+
+
+def _of_the_reader(sentence: str, raw: str, names: list[str] = ()) -> bool:
+    """"The team has 110 old tickets" is about them. "We have 110 customers" and "The harness has 110 customers" are about us."""
+    sentence = re.sub(r"\b(?:I|we) (?:read|saw|noticed|understand) (?=that|about|on)", "", sentence, flags=re.I)
+    us = "|".join(["we", "our", "us", "i", "harness", "customers", *map(re.escape, names)])
+    if not re.search(rf"\b(?:{us})\b", sentence, re.I):
         return True
-    return bool(re.search(rf"\byou(?:r|rs)?\b(?:(?!\b(?:we|our|us|i)\b)[^.]){{0,40}}{re.escape(raw)}", sentence, re.I))
+    return bool(re.search(rf"\byou(?:r|rs)?\b(?:(?!\b(?:{us})\b)[^.,;]){{0,40}}{re.escape(raw)}", sentence, re.I))
 
 
 def checker_messages(instructions: str, body: str, products: list[dict], claim_ids: list[str], extra: list[str] = (),

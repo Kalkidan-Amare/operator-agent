@@ -11,7 +11,7 @@ import re
 from .clock import days_between, plus
 from .registry import Registry
 from .store import Store
-from .truth import check_message
+from .truth import check_message, without_money
 
 TIERS = ("act", "act_and_tell", "wait", "never")
 ANSWERS = ("reply", "owner_decision", "discount_decided", "late_answer", "pilot_status", "pilot_agreed", "promise_due")  # something we owe the person
@@ -178,13 +178,13 @@ class Policy:
         return out
 
     def terms(self, prospect_id: str) -> list[str]:
-        """Figures that are true for this prospect only: approved terms, promises, call times, orders."""
+        """Figures that are true for this prospect only: approved terms, promises, call times, orders. A promise is no source for a price."""
         p = self.s.row("SELECT data FROM prospects WHERE id=?", prospect_id)
         data = json.loads(p["data"]) if p else {}
-        kept = self.s.rows("SELECT text FROM memory WHERE subject=? AND scope='prospect' AND kind IN ('approved_terms','commitment')"
-                           " AND NOT (kind='commitment' AND by_agent='code')"  # a sentence that code kept is no source for a price
+        kept = self.s.rows("SELECT kind, text FROM memory WHERE subject=? AND scope='prospect' AND kind IN ('approved_terms','commitment')"
+                           " AND NOT (kind='commitment' AND by_agent='code')"
                            " AND replaced_by IS NULL AND forgotten_at IS NULL", prospect_id)
-        return [k["text"] for k in kept] + list(map(str, self.s.get_meta("calendar_slots", []))) \
+        return [without_money(k["text"]) if k["kind"] == "commitment" else k["text"] for k in kept] + list(map(str, self.s.get_meta("calendar_slots", []))) \
             + [str(data[k]) for k in ("call", "orders") if k in data]
 
     def order_news(self, prospect_id: str | None) -> list[str]:
