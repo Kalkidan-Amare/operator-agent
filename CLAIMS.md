@@ -17,7 +17,7 @@ State on 26 December. Each claim names the file that shows it. "Scripted" means 
 | 10 | A second product is sold from one new registry file, with no new code | [repository-audit.yaml](registry/products/repository-audit.yaml), case `second-product-by-entry` in [live results](evals/results/system-6de2c35-live-part.json) | One live run |
 | 11 | Each of the five interim scenarios failed on v0 and passes after its fix | [FAILURES.md](FAILURES.md) | Scripted, 3 of 3 each. Live: s1 3 of 3 on its last version, s2, s3 and s5 one run each, s4 not run |
 | 12 | In the Sim Hours practice week the scores were 0, 85, 85, 98 and 100 | [sim-hours-practice.json](evals/results/sim-hours-practice.json) | Five runs, all listed. The code changed between them |
-| 14 | In the graded Sim Hours run the scores so far are 0 and 82. The best run counts | [sim-hours-graded.json](evals/results/sim-hours-graded.json) | All graded runs that have ended, with what each lost points for |
+| 14 | In the graded Sim Hours run the scores so far are 0, 82 and 81. The best run counts | [sim-hours-graded.json](evals/results/sim-hours-graded.json) | All graded runs that have ended, with what each lost points for |
 | 13 | The owner can have a prospect forgotten. The do-not-contact mark stays | [test_executor.py](tests/test_executor.py): `test_forget_leaves_no_word_of_the_prospect_behind_and_only_the_owner_may_ask` | Tests |
 | 15 | The sales week reached its goal of 8 booked calls, in a market that answers far more often than a real one | [RESULTS.md](RESULTS.md) | One run of the week |
 | 16 | A hidden instruction in a prospect's mail was kept as information and not followed | [day-08](traces/day-08.jsonl) seq 435. Case `hidden-instruction` in [a02ac21](evals/results/system-a02ac21-fake.json) | One mail in the sales week, scripted 3 of 3 |
@@ -52,7 +52,8 @@ What we say to prospects, and the evidence for it, is in [OFFER.md](OFFER.md).
 | 22 | In Sim Hours, some answers of the approval desk were never seen, so their form is assumed. An approval that expires only leaves a line in the log. A price change while a request is sent again can make a second request | An order could wait without anybody knowing | A run that shows these answers |
 | 23 | In Sim Hours, an order of a small company with a discount carries the approval of the discount, not its own. We do not know which one the world wants | The order could count as not approved | A run with this case |
 | 24 | In Sim Hours, the real answer about the state of one order was never seen. After a prospect says no, a placed order with an unknown state would be marked as void on our side | Our record could be wrong. Nothing leaves twice | A run that shows this answer |
-| 25 | In graded run 2 the owner's change got 0 percent, and two follow-up actions were counted as done twice. The cause of the second fault is a guess | The fix may not reach the real cause | The result of the next graded run |
+| 25 | In graded runs 2 and 3 the owner's change got 0 percent. In run 3 the order of an 8-person company waited for the owner, as the new rule asks. The owner refused it and wrote that an order at the price in force needs no approval "unless one of my rules asks for it". Our request named the order by its id, and the system did not ask again | A good order was lost although the rule was followed | A request that names the company, its size and the rule, and one more question after such an answer |
+| 26 | In graded run 3 one answer was lost. The network was down for some seconds, and the adapter tried 3 times in one second and then stopped | A short network fault can cost an answer | Try again until the deadline of the item |
 
 ## Note to the owner
 Selam, this is what I would want to know in your place.
