@@ -5,7 +5,7 @@ import time
 
 import pytest
 
-from fakes import ROOT, Script, build, mail, say, talk
+from fakes import NOW, ROOT, Script, build, mail, say, talk
 from opagent.actions import Refused
 from opagent.policy import opt_out
 
@@ -538,3 +538,13 @@ def test_two_long_rules_that_differ_only_at_the_end_are_both_told(tmp_path):
     ex.drain()
     told = str([r["args"] for r in ex.s.rows("SELECT args FROM outbox WHERE key LIKE 'told:set_rule:%'")])
     assert "Monday." in told and "Friday." in told
+
+
+def test_an_order_without_an_answer_is_dropped_after_a_no_in_the_sales_week_too(tmp_path):
+    """This service has no question about the state of an order: its lookup says whether the order was placed."""
+    ex = build(tmp_path)
+    talk(ex)
+    ex.s.run("UPDATE prospects SET stage='declined' WHERE id='p1'")
+    ex.s.insert("outbox", key="order:p1", tool="order_pilot", agent="pilot", prospect_id="p1", state="sending", tier="act", tries=1, at=NOW,
+                event_id="ev-m1", args=json.dumps({"order_id": "o1"}))
+    assert ex.a.deliver("order:p1") == "void" and ex.service.seen("order_pilot") == []

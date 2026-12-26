@@ -97,7 +97,7 @@ class World:
         if not (when := slot_time(slot)) or when > at:
             return None
         try:
-            lists = [v for v in self.raw("calendar_list_bookings").values() if isinstance(v, list)]
+            lists = [list(v.values()) if isinstance(v, dict) else v for v in self.raw("calendar_list_bookings").values() if isinstance(v, (list, dict))]
         except Refused as exc:
             lists, why = None, str(exc)
         ours = [b for v in lists or [] for b in v if isinstance(b, dict) and f'"{row["prospect_id"]}"' in j(b)]
@@ -224,7 +224,7 @@ class World:
     def do_order_status(self, a, key):
         got = self.raw("crm_get_delivery_order", order_id=a["order_id"])
         got = got.get("order") or got
-        return {"status": got.get("stage") or got.get("status") or "accepted"}
+        return {"status": got.get("stage") or got.get("status") or "unknown"}
 
     def do_offer_discount(self, a, key):
         return self.raw("crm_request_discount", lead_id=key.split(":")[1], product_id=a["product"], discount_pct=int(a["percent"]),
@@ -688,7 +688,7 @@ def adapt_tools(ex: Executor) -> None:
         """A hand-off is a note. The rule wants a request that the owner can approve, and that one leaves with the order."""
         said = f"{args['reason']} {args['question']}"
         about = re.search(r"\bapprov", said, re.I) and re.search(rf"\b(?:pilot|order|small\w*|size)\b|{_UNIT}", said, re.I) \
-            and not re.search(r"\bdiscount|\bcontract|\blegal|\bterms\b|\bsecurity", said, re.I)
+            and not re.search(r"\bdiscount|\d\s?%|\bpercent|\$\s?\d|\bcontract|\blegal|\bterms\b|\bsecurity", said, re.I)
         if about and (why := needs_approval(ex, st.prospect, order=True)):
             if asked(ex, st.prospect):
                 raise Refused("the owner has the written request already, so there is nothing to hand over")
@@ -1024,7 +1024,9 @@ class Session:
             old_limit = 0 if told and not size else s.get_meta("approval_size", 0)
             limit, blurred = approval_rule(text, old_limit)
             s.set_meta("approval_size", limit)
-            if blurred == "hold" or limit != old_limit or told and not size:
+            stated = approval_rule(text, -1)  # what this text says by itself. The same limit again also answers our question
+            lifted = stated == (-1, "ask") and not blurred and not re.search(r"\d", text)  # a number in it could mean that only some are free
+            if blurred == "hold" or limit != old_limit or told and not size or stated[0] > 0 or lifted:
                 s.set_meta("approval_unclear", blurred == "hold")
             if blurred:
                 ex.a._tell(f"approval-unclear:{p['id']}", "I could not read for sure which companies need your approval. " + (

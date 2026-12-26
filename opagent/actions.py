@@ -311,11 +311,12 @@ class Actions:
                 # nothing left us yet, so a message that is no longer allowed can still be dropped
                 if row["tool"] == "send_message" and (bad := self._recheck(row, args)):
                     return self._void(row, bad)
-                if row["tool"] == "order_pilot" and row["state"] == "intent" and (gone := self._left(row["prospect_id"])):
+                if row["tool"] == "order_pilot" and (gone := self._left(row["prospect_id"])) and not self._placed(row, args):
                     return self._void(row, [gone])
                 if tool and tool.recheck and (why := tool.recheck(row, args)):
                     return self._back_to_owner(row, args, why)
-                self.s.run("UPDATE outbox SET state='sending', tries=tries+1 WHERE key=?", key)
+                if not self.s.run("UPDATE outbox SET state='sending', tries=tries+1 WHERE key=? AND state IN ('intent','sending')", key):
+                    return "void"  # dropped by another thread since we read it
                 try:
                     found = self.service.call(row["tool"], args, key)
                 except AuthFailed:
@@ -430,6 +431,16 @@ class Actions:
                 self.s.run("DELETE FROM runs WHERE event_id=? AND state='done'", row["event_id"])
                 self.s.run("UPDATE events SET state='new', retry_at=NULL WHERE id=? AND state='done'", row["event_id"])
         return "void"
+
+    def _placed(self, row: dict, args: dict) -> bool:
+        """An earlier try without an answer may have placed the order. A service whose lookup finds orders has no such question."""
+        ask = getattr(self.service, "do_order_status", None)
+        if row["state"] != "sending" or not ask:
+            return False
+        try:
+            return ask(args, row["key"])["status"] in ("accepted", "building", "live")
+        except Refused:
+            return False
 
     def _left(self, prospect_id: str) -> str:
         stage = self.s.row("SELECT stage FROM prospects WHERE id=?", prospect_id)["stage"]

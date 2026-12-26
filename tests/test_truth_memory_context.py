@@ -131,7 +131,7 @@ def test_the_words_a_reviewer_used_to_pass_other_customers():
     for bad in ("Five customers like yours use it today.", "Four banks use it for your kind of work.", "Five customers use it with no problems.", "Many teams rely on it."):
         assert check_message(bad, [p], []), bad
     assert check_message("Banks use it in production.", [p], ["signed-calls"])  # a claim about something else does not cover it
-    for good in ("No customer uses it yet.", "It is used by the billing job.", "One customer record per row is enough.", "Your clients use it, and your team sees each case.",
+    for good in ("No customer uses it yet.", "It is used by the billing job.", "The sandbox is used by default.", "One customer record per row is enough.", "Your clients use it, and your team sees each case.",
                  "The first two customers get the same terms."):
         assert not check_message(good, [p], []), good
 

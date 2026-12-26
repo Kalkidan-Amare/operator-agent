@@ -6,7 +6,7 @@ from pathlib import Path
 
 import pytest
 
-from opagent.actions import AuthFailed
+from opagent.actions import AuthFailed, slot_time
 from opagent.mcpclient import McpAuth, McpDown
 from opagent.registry import Registry
 from opagent.relay import Log
@@ -1119,8 +1119,10 @@ def test_a_question_to_who_agreed_is_an_answer(run):
     assert any("Which week other" in b for b in bodies(r, "p1_cto")) and not r.world.wrote("teamchat_request_approval")
 
 
-def test_a_hand_off_about_a_discount_reaches_the_owner(run):
-    hand = ("hand_to_owner", {"reason": "They want 40% discount on the pilot and their own contract", "question": "Do you approve this?"})
+@pytest.mark.parametrize("reason", ["They want 40% discount on the pilot and their own contract", "They say 20% off the pilot was agreed",
+                                    "They say 20 percent off the pilot was agreed", "They say a pilot price of $3,600 was agreed"])
+def test_a_hand_off_about_a_discount_reaches_the_owner(run, reason):
+    hand = ("hand_to_owner", {"reason": reason, "question": "Do you approve this?"})
     r = small(run, reply=[say(hand)])
     agreed(r, body="We want 40% off and our own contract.")
     assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='hand_to_owner'")["state"] == "confirmed"
@@ -1129,7 +1131,10 @@ def test_a_hand_off_about_a_discount_reaches_the_owner(run):
 @pytest.mark.parametrize("found, state", [
     ({"bookings": [{"lead": "p1", "slot": "p-d1-1000"}]}, "confirmed"), ({"bookings": [{"lead_id": "p1", "slot_id": "p-d1-1000"}]}, "confirmed"),
     ({"slots": [], "bookings": [{"lead_id": "p1", "slot": "p-d1-1000"}]}, "confirmed"), ({"bookings": [{"lead_id": "p2", "slot": "p-d1-1000"}]}, "refused"),
-    ({"bookings": [{"lead_id": "p1", "start": "10 o'clock"}]}, "sending"), ({"ok": True}, "sending")])
+    ({"bookings": [{"lead_id": "p1", "start": "10 o'clock"}]}, "sending"), ({"ok": True}, "sending"),
+    # the two answers that the real world gave on 25 December
+    ({"bookings": {}, "count": 0}, "refused"),
+    ({"bookings": {"bk_1": {"slot": "p-d1-1000", "minute": 2400, "lead_id": "p1", "attendees": "p1_cto"}}, "count": 1}, "confirmed")])
 def test_a_list_of_bookings_that_cannot_be_read_is_not_a_no(run, found, state):
     r = run({"late_answer": [say()]})
     shaped(r, "calendar_list_bookings", found)
@@ -1141,3 +1146,85 @@ def test_a_list_of_bookings_that_cannot_be_read_is_not_a_no(run, found, state):
     r.s.ex.s.set_meta("virtual_now", "2026-12-24T09:00:00Z")
     assert r.s.ex.a.deliver("call:p1", late=True) == state
     assert bool(r.s.ex.s.row("SELECT 1 FROM outbox WHERE key='unread:call:p1'")) is (state == "sending")
+
+
+# review 3: what may still leave after a no, and what an unclear answer means
+@pytest.mark.parametrize("placed", [False, True])
+def test_an_order_without_an_answer_does_not_leave_after_a_no_unless_it_was_placed(run, placed):
+    r = run({"reply": [say(AGREE), say()], "pilot_agreed": [place()], "pilot_status": [say()], "late_answer": [say()]})
+    old, down = r.world.call, [1]
+
+    def call(t, a):
+        if t == "crm_submit_delivery_order" and down:
+            return {"ok": False, "error": "service_unavailable"}
+        if t == "crm_get_delivery_order" and not placed:
+            return {"ok": False, "error": "no such order"}
+        return old(t, a)
+    r.world.call = call
+    agreed(r, at="2026-12-23T10:00:00Z")
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == "sending"
+    r.mail("m2", "p1", "p1_cto", "Please opt me out permanently. Do not contact me again.", at="2026-12-23T12:00:00Z")
+    assert lead(r) == "opted_out"
+    down.clear()
+    r.s.ex.s.run("UPDATE outbox SET retry_at=NULL")
+    r.s.wake.set()
+    r.s.finish("p1", time.time() + 4)
+    assert len(ordered(r)) == placed
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == ("confirmed" if placed else "void")
+
+
+def test_an_order_dropped_by_another_thread_during_its_last_check_does_not_leave(run):
+    r = run({"reply": [say(AGREE), say()], "pilot_agreed": [place()]})
+    tool = r.s.ex.a.tools["order_pilot"]
+    tool.recheck = lambda row, args: r.s.ex.s.run("UPDATE outbox SET state='void' WHERE key=?", row["key"]) and ""
+    agreed(r, at="2026-12-23T10:00:00Z")
+    assert ordered(r) == [] and r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == "void"
+
+
+def test_an_order_answer_without_a_status_is_not_called_accepted(run):
+    r = run()
+    shaped(r, "crm_get_delivery_order", {"order_id": "o1"})
+    assert r.s.ex.a.service.do_order_status({"order_id": "o1"}, "k") == {"status": "unknown"}
+
+
+@pytest.mark.parametrize("stage", ["declined", "opted_out"])
+def test_an_agent_that_orders_after_a_no_writes_no_order(run, stage):
+    r = run({"pilot_agreed": [place(), say()]})
+    r.s.ex.s.run("UPDATE prospects SET stage=? WHERE id='p1'", stage)
+    r.s.ex.add_event("late-yes", "pilot_agreed", "p1", {"person": "p1_cto", "product": "product-a", "start_week": "week-2"})
+    r.s.wake.set()
+    r.s.finish("p1", time.time() + 5)
+    assert any(k == "pilot_agreed" for k in [x["kind"] for x in r.s.ex.s.rows("SELECT kind FROM events WHERE id='late-yes' AND state='done'")])
+    assert not r.s.ex.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot'") and lead(r) == stage
+
+
+def test_waiting_for_the_owner_does_not_replace_an_opt_out(run):
+    r = run()
+    r.mail("m", "p2", "p2_ops", "Please opt me out permanently. Do not contact me again.")
+    r.s.ex.a.stage("p2", "with_owner", "the order waits")
+    assert lead(r, "p2") == "opted_out"
+
+
+@pytest.mark.parametrize("answer, holds, limit", [
+    ("Companies under 40 people need my written approval.", False, 40), ("Small companies no longer need my approval.", False, 0),
+    ("Product A pilot price is $4,500.", True, 0), ("Companies of 40+ people don't need approval.", True, 0)])
+def test_the_hold_on_all_orders_ends_when_the_owner_says_the_size_or_lifts_the_rule(run, answer, holds, limit):
+    r = run()
+    r.s.change({"id": "c1", "new_rule": "Small companies need my approval before a pilot order."})
+    assert needs_approval(r.s.ex, "p3", order=True)
+    r.s.change({"id": "c2", "new_rule": answer})
+    assert (bool(needs_approval(r.s.ex, "p3", order=True)), r.s.ex.s.get_meta("approval_size")) == (holds, limit)  # p3 has 50 people
+
+
+def test_the_same_limit_said_again_ends_the_hold(run):
+    r = small(run)
+    r.s.change({"id": "c1", "new_rule": "Small companies need my approval before a pilot order."})
+    assert needs_approval(r.s.ex, "p3", order=True)
+    r.s.change({"id": "c2", "new_rule": "I mean companies under 40 people. They need my written approval."})
+    assert needs_approval(r.s.ex, "p3", order=True) == "" and needs_approval(r.s.ex, "p1", order=True)
+
+
+def test_a_slot_time_is_read_in_each_form_and_a_broken_date_is_no_time():
+    want = slot_time("2027-01-15 14:00 UTC")
+    assert (want.isoformat(), slot_time("2027-01-15T14:00"), slot_time("d21 (Fri 15 Jan 2027, 14:00 UTC)")) == ("2027-01-15T14:00:00+00:00", want, want)
+    assert slot_time("2027-13-45 14:00") is None and slot_time("15 Foo 2027, 14:00") is None

@@ -10,7 +10,7 @@ Python 3.12 or newer.
 
 ```
 python3 -m venv .venv && .venv/bin/pip install -r requirements.txt
-scripts/test.sh                              # all tests, about 30 s, no key needed
+scripts/test.sh                              # all tests, about a minute, no key needed
 .venv/bin/python -m market.week --fake       # the sales week with scripted models, no key needed
 .venv/bin/python -m market.week <env file>   # the sales week with real models
 .venv/bin/python -m evals.run --fake         # the eval cases with scripted models
