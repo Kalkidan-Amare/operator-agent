@@ -23,7 +23,7 @@ def main(argv: list[str]) -> int:
     folder, what, rest = Path(argv[0]), argv[1], argv[2:]
     store, registry = Store(folder / "agent.db"), Registry(folder / "registry")
     last = store.row("SELECT MAX(at) t FROM traces")["t"]
-    ex, owner = Executor(store, registry, None, None, Clock(last) if last else Clock()), registry.owner()["id"]
+    ex, owner = Executor(store, registry, None, None, Clock(last) if last else Clock(), recover=False), registry.owner()["id"]
     try:
         if what == "stop":
             ex.stop(owner, " ".join(rest) or "no reason given")

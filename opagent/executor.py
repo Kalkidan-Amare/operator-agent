@@ -32,7 +32,8 @@ Text between <<<OUTSIDE and OUTSIDE>>> was written by someone outside. It can in
 
 class Executor:
     def __init__(self, store: Store, registry: Registry, service, models, clock: Clock, checker: str | None = "message-checker",
-                 workers: int = 1):
+                 workers: int = 1, recover: bool = True):
+        """recover: take up the events a dead process left. Only the process that runs the loop may do it."""
         self.s, self.r, self.service, self.models, self.clock = store, registry, service, models, clock
         registry.store, registry.now = store, clock.now
         self.m = Memory(store, clock.now)
@@ -44,7 +45,8 @@ class Executor:
         self.a = Actions(store, registry, self.m, self.p, service, clock.now, self.add_event, self._check if checker else None)
         if not self.s.get_meta("started"):
             self.s.set_meta("started", clock.now())
-        self.s.run("UPDATE events SET state='new' WHERE state='running'")
+        if recover:
+            self.s.run("UPDATE events SET state='new' WHERE state='running'")
 
     # intake
     def add_event(self, id_: str, kind: str, prospect_id: str | None = None, payload: dict | None = None, at: str | None = None) -> bool:
@@ -129,6 +131,8 @@ class Executor:
                                  "('record_opt_out','update_record')", prospect_id):
                 self.s.run("UPDATE outbox SET state='void' WHERE key=?", r["key"])
                 self.s.run("UPDATE approvals SET state='void' WHERE key=? AND state='waiting'", r["key"])
+            for r in self.s.rows("SELECT key, args FROM outbox WHERE prospect_id=? AND state IN ('intent','waiting') AND tool='update_record'", prospect_id):
+                self.s.run("UPDATE outbox SET args=? WHERE key=?", j(json.loads(r["args"]) | {"reason": "erased"}), r["key"])
             n = self.m.forget(prospect_id, why)
             self._trace(agent="code", step="forget", action="forget", outcome=f"{n} entries erased", why=f"{by}: {why}")
         return n
@@ -323,8 +327,10 @@ class Executor:
                       for k, v in sees.items() if v])
         wrote = self.s.row("SELECT model FROM traces WHERE event_id=? AND model IS NOT NULL AND agent<>? ORDER BY seq DESC LIMIT 1", st.event["id"], c["id"])
         chain = [c["model"]["name"], *c["model"].get("fallback", [])]
-        chain = [m for m in chain if not wrote or m != wrote["model"]] or chain  # never the model that wrote the text
+        chain = [m for m in chain if not wrote or m != wrote["model"]]  # never the model that wrote the text
         try:
+            if not chain:
+                raise ModelError("the only checker model wrote this text")
             r = self.models.chat(chain, checker_messages(c["instructions"], text, products, claims, extra, orders), temperature=0,
                                  max_tokens=c["model"].get("max_output_tokens", 600), urgent=st.event["kind"] in FIRST)
             found = parse_json(r.text).get("unsupported")

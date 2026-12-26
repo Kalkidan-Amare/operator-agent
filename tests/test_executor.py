@@ -401,3 +401,61 @@ def test_the_owner_hears_of_a_price_change(tmp_path):
     ex.add_event("o1", "owner_message", None, {"from": "selam-tadesse", "body": "The pilot costs 1100 USD from today."})
     ex.drain()
     assert ex.s.row("SELECT COUNT(*) n FROM outbox WHERE tool='tell_owner' AND key LIKE 'told:set_price:%'")["n"] == 1
+
+
+def test_an_owner_command_leaves_the_work_of_a_running_system_alone(tmp_path):
+    from opagent import owner
+    ex = build(tmp_path)
+    talk(ex)
+    ex.s.run("UPDATE events SET state='running' WHERE id='ev-m1'")
+    (tmp_path / "agent.db").symlink_to(tmp_path / "s.db")
+    assert owner.main([str(tmp_path), "forget", "p1", "they asked"]) == 1  # refused, work is running
+    assert ex.s.row("SELECT state FROM events WHERE id='ev-m1'")["state"] == "running"
+
+
+def test_forget_reaches_lessons_and_open_notes_but_not_another_prospect(tmp_path):
+    ex = build(tmp_path)
+    ex.add_prospect("zeta", "Zeta Co", [{"id": "z1", "name": "Zoe", "role": "CTO"}], {"orders": {"pilot:zeta:x": "live"}})
+    ex.add_prospect("zeta-10", "Other Co", [{"id": "o1", "name": "Ola", "role": "CTO"}], {})
+    ex.s.insert("outbox", key="mail:zeta", tool="send_message", agent="conversation", prospect_id="zeta", args='{"body": "purple-need"}', state="confirmed", tier="wait", at=ex.clock.now())
+    ex.s.insert("approvals", id="a-zeta", key="mail:zeta", state="approved", at=ex.clock.now())
+    ex.m.write("business", "lessons", "edit", "from: purple-need", "a-zeta", "owner")
+    ex.m.write("business", "lessons", "edit", "keep me", "a-other", "owner")
+    ex.a._tell("note-1", "zeta said purple-need")
+    ex.a._tell("note-2", "zeta-10 said green-need")
+    ex.a.stage("zeta", "in_talks", "purple-need")
+    ex.forget("zeta", ex.r.owner()["id"], "they asked")
+    state = {r["key"]: r for r in ex.s.rows("SELECT * FROM outbox")}
+    assert "purple-need" not in str(state) + str(ex.s.rows("SELECT * FROM memory"))
+    assert state["note-1"]["state"] == "void" and "green-need" in state["note-2"]["args"] and state["note-2"]["state"] == "intent"
+    assert [m["text"] for m in ex.m.live("business", "lessons")] == ["keep me"]
+    assert json.loads(ex.s.row("SELECT data FROM prospects WHERE id='zeta'")["data"]) == {"orders": {"pilot:zeta:x": "live"}}
+
+
+@pytest.mark.parametrize("first", ["mail", "promise"])
+def test_a_promise_recorded_by_the_agent_is_one_entry_in_any_order(tmp_path, first):
+    acts = [mail(body="We will send you the test records on Friday."), ("promise", {"text": "Send the test records", "due": "2026-12-28"})]
+    ex = build(tmp_path, {"reply": [say(*(acts if first == "mail" else acts[::-1]))]})
+    talk(ex)
+    ex.drain()
+    assert [(k["text"], k["by_agent"]) for k in ex.m.open_commitments("p1")] == [("Send the test records", "conversation")]
+
+
+def test_kept_promises_stay_few_and_are_no_source_for_a_price(tmp_path):
+    ex = build(tmp_path)
+    for i in range(6):
+        ex.a._kept_promises({"prospect_id": "p1", "event_id": None, "key": f"k{i}"}, f"We will send you the order {i} for a pilot at 777 USD.")
+    for no in ("I will no longer write to you.", "We will only write if you ask."):
+        ex.a._kept_promises({"prospect_id": "p1", "event_id": None, "key": no}, no)
+    assert [k["source"] for k in ex.m.open_commitments("p1")] == ["out:k3", "out:k4", "out:k5"]
+    assert not any("777" in x for x in ex.p.terms("p1"))
+
+
+def test_no_second_model_means_the_owner_reads_the_mail(tmp_path):
+    ex = build(tmp_path, {"reply": [say(mail())]})
+    writer = ex.r.get("agent", "conversation")["model"]["name"]
+    real = ex.r.get
+    ex.r.get = lambda kind, id_: real(kind, id_) | ({"model": {"name": writer}} if id_ == ex.checker_id else {})
+    talk(ex)
+    ex.drain()
+    assert ex.s.row("SELECT state FROM outbox WHERE tool='send_message'")["state"] == "waiting"

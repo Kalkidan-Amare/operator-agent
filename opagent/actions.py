@@ -9,6 +9,7 @@ everything that waits for the owner, is a row in the outbox whose key comes from
 """
 from __future__ import annotations
 
+import hashlib
 import json
 import re
 import threading
@@ -72,7 +73,7 @@ AGAIN = ("book_call", "order_pilot")  # after a service's no, other args are a n
 DONE_ORDERS = ("live", "released", "completed", "done", "failed", "cancelled", "rejected")
 
 
-PROMISE = re.compile(r"\b(?:I|we)(?:'ll| will| am going to| are going to) (?!not\b|never\b)(?:\w+ ){0,2}?"
+PROMISE = re.compile(r"\b(?:I|we)(?:'ll| will| am going to| are going to) (?!(?:\w+ )?(?:not|never|only|no longer)\b)(?:\w+ ){0,2}?"
                      r"(?:send|share|check|ask|come back|get back|write|tell|let you know|find out|follow up|look into|prepare)\b", re.I)
 
 
@@ -159,7 +160,7 @@ class Actions:
         if tool.local and tier != "wait":
             out = tool.local(st, args) or "done"
             if tier == "act_and_tell" and out != "already so":
-                self._tell(f"told:{name}:{slug(st.event['id'])}:{slug(j(args))}", f"{st.agent['id']} did {name}: {j(args)[:400]}", st)
+                self._tell(f"told:{name}:{slug(st.event['id'])}:{hashlib.sha256(j(args).encode()).hexdigest()[:12]}", f"{st.agent['id']} did {name}: {j(args)[:400]}", st)
             return out
         key = args.pop("_key", None) or (tool.key(st, args) if tool.key else f"{name}:{slug(st.event['id'])}")
         with self.s.tx():
@@ -550,12 +551,16 @@ class Actions:
 
     def _kept_promises(self, row, body: str) -> None:
         """A promise the agent wrote but did not record. It is kept without a date: agents see it, and it wakes nobody."""
-        if self.s.row("SELECT 1 FROM memory WHERE scope='prospect' AND subject=? AND kind='commitment' AND at=? AND forgotten_at IS NULL",
-                      row["prospect_id"], self.now()):
+        ev = self.s.row("SELECT id, payload FROM events WHERE id=?", row["event_id"])
+        source = (json.loads(ev["payload"] or "{}").get("mail_id") or ev["id"]) if ev else ""
+        if self.s.row("SELECT 1 FROM memory WHERE scope='prospect' AND subject=? AND kind='commitment' AND source=? AND by_agent<>'code'",
+                      row["prospect_id"], source):
             return
         for x in re.split(r"(?<=[.!?])\s+|\n+", body):
             if PROMISE.search(x) and not x.rstrip().endswith("?"):
-                self.m.write("prospect", row["prospect_id"], "commitment", x.strip()[:160], f"out:{row['key']}", "code", status="open")
+                mine = [m["id"] for m in self.m.open_commitments(row["prospect_id"]) if m["by_agent"] == "code"]
+                self.m.write("prospect", row["prospect_id"], "commitment", x.strip()[:160], f"out:{row['key']}", "code", status="open",
+                             replaces=mine[0] if len(mine) >= 3 else None)  # the part of the promises is never cut, so it must stay small
                 return
 
     # templates: the owner approves the text once, code fills it for each prospect
@@ -612,8 +617,10 @@ class Actions:
 
     def _promise(self, st, a):
         self._prospect(st)
+        sent = {f"out:{r['key']}" for r in self.s.rows("SELECT key FROM outbox WHERE event_id=? AND tool='send_message'", st.event["id"])}
+        mine = next((m["id"] for m in self.m.open_commitments(st.prospect) if m["by_agent"] == "code" and m["source"] in sent), None)
         self.m.write("prospect", st.prospect, "commitment", str(a["text"]), st.payload.get("mail_id") or st.event["id"],
-                     st.agent["id"], status="open", due=self._date(a["due"]))
+                     st.agent["id"], status="open", due=self._date(a["due"]), replaces=mine)  # the agent's own words, with a date, win
 
     def _promise_kept(self, st, a):
         if not self.m.close_commitment(a["id"], st.prospect):

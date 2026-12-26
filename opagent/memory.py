@@ -1,6 +1,8 @@
 """Memory in three scopes: prospect, work, business. Each entry holds its source, its time and what replaced it."""
 from __future__ import annotations
 
+import re
+
 from .store import Store
 
 SCOPES = ("prospect", "work", "business")
@@ -55,10 +57,16 @@ class Memory:
                        "(SELECT id FROM events WHERE prospect_id=?)", prospect_id)
             self.s.run("UPDATE outbox SET args='{}', result='{}' WHERE prospect_id=? AND state IN ('confirmed','void','refused')",
                        prospect_id)
-            self.s.run("UPDATE outbox SET args='{}' WHERE tool IN ('tell_owner','request_approval') AND state='confirmed' "
-                       "AND instr(args, ?)>0", prospect_id)
+            company = self.s.row("SELECT company FROM prospects WHERE id=?", prospect_id)["company"]
+            named = re.compile(rf"(?<![\w-])(?:{re.escape(prospect_id)}|{re.escape(company)})(?![\w-])", re.I)
+            for r in self.s.rows("SELECT key, args, state FROM outbox WHERE tool IN ('tell_owner','request_approval') AND state<>'sending'"):
+                if named.search(r["args"]):  # a note about them that has not left yet does not leave
+                    self.s.run("UPDATE outbox SET args='{}', state=? WHERE key=?", "void" if r["state"] in ("waiting", "intent") else r["state"], r["key"])
+            self.s.run("UPDATE memory SET text='', source='erased', forgotten_at=? WHERE scope='business' AND forgotten_at IS NULL AND source IN "
+                       "(SELECT a.id FROM approvals a JOIN outbox o ON o.key=a.key WHERE o.prospect_id=?)", at, prospect_id)
             self.s.run("UPDATE approvals SET note='' WHERE key IN (SELECT key FROM outbox WHERE prospect_id=?)", prospect_id)
-            self.s.run("UPDATE prospects SET stage_reason='erased', follow_up_note=NULL, next_follow_up=NULL, data='{}' WHERE id=?", prospect_id)
+            self.s.run("UPDATE prospects SET stage_reason='erased', follow_up_note=NULL, next_follow_up=NULL, data=CASE WHEN "
+                       "json_extract(data,'$.orders') IS NULL THEN '{}' ELSE json_object('orders', json_extract(data,'$.orders')) END WHERE id=?", prospect_id)
             # the trace keeps which step ran, on what model, at what cost and whether it was refused. Not what it said
             self.s.run("UPDATE traces SET why='erased', outcome=CASE WHEN outcome LIKE 'refused%' THEN 'refused: erased' ELSE 'erased' END, "
                        "action=CASE WHEN json_valid(action) THEN json_object('args', json_object(), 'tool', json_extract(action,'$.tool')) "

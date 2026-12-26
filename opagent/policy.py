@@ -182,6 +182,7 @@ class Policy:
         p = self.s.row("SELECT data FROM prospects WHERE id=?", prospect_id)
         data = json.loads(p["data"]) if p else {}
         kept = self.s.rows("SELECT text FROM memory WHERE subject=? AND scope='prospect' AND kind IN ('approved_terms','commitment')"
+                           " AND NOT (kind='commitment' AND by_agent='code')"  # a sentence that code kept is no source for a price
                            " AND replaced_by IS NULL AND forgotten_at IS NULL", prospect_id)
         return [k["text"] for k in kept] + list(map(str, self.s.get_meta("calendar_slots", []))) \
             + [str(data[k]) for k in ("call", "orders") if k in data]
@@ -216,8 +217,8 @@ class Policy:
         size = json.loads(p.get("data") or "{}").get("size")
         inbound += f"\n{size} people" if size else ""  # their own size is a fact about them, not an offer of ours
         about = {k: v for k, v in json.loads(p.get("data") or "{}").items() if k not in ("size", "crm", "contact", "call", "orders", "discount")}
-        inbound += "\n" + "\n".join(map(str, about.values()))  # what is public about them may be said back to them
+        facts = "\n".join(map(str, about.values()))  # what is public about them may be said back to them, as theirs
         words = [w for ws in self._values("forbidden_words", "words", agent, p["product"]) for w in ws]
         others = [o["company"] for o in self.s.rows("SELECT company FROM prospects WHERE id<>?", prospect_id)
-                  if o["company"].lower() not in inbound.lower()]
-        return check_message(text, self.products_for(prospect_id), claims, inbound, self.terms(prospect_id), words, others)
+                  if o["company"].lower() not in f"{inbound}\n{facts}".lower()]
+        return check_message(text, self.products_for(prospect_id), claims, inbound, self.terms(prospect_id), words, others, facts)
