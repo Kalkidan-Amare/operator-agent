@@ -688,7 +688,10 @@ def adapt_tools(ex: Executor) -> None:
         """A hand-off is a note. The rule wants a request that the owner can approve, and that one leaves with the order."""
         said = f"{args['reason']} {args['question']}"
         about = re.search(r"\bapprov", said, re.I) and re.search(rf"\b(?:pilot|order|small\w*|size)\b|{_UNIT}", said, re.I) \
-            and not re.search(r"\bdiscount|\d\s?%|\bpercent|\$\s?\d|\bcontract|\blegal|\bterms\b|\bsecurity", said, re.I)
+            and not re.search(r"\bdiscount|\d\s?%|\bpercent|\bcontract|\blegal|\bterms\b|\bsecurity", said, re.I)
+        live = {float(x["amount"]) for q in ex.r.all("product") for x in q["offer"]["prices"]}
+        if any(float(n.replace(",", "")) not in live for n in re.findall(r"\$\s?(\d[\d,]*(?:\.\d+)?)", said)):
+            about = False  # a price of their own is a claim that the owner must see. The live price is only part of the order
         if about and (why := needs_approval(ex, st.prospect, order=True)):
             if asked(ex, st.prospect):
                 raise Refused("the owner has the written request already, so there is nothing to hand over")
@@ -1025,12 +1028,12 @@ class Session:
             limit, blurred = approval_rule(text, old_limit)
             s.set_meta("approval_size", limit)
             stated = approval_rule(text, -1)  # what this text says by itself. The same limit again also answers our question
-            lifted = stated == (-1, "ask") and not blurred and not re.search(r"\d", text)  # a number in it could mean that only some are free
+            lifted = stated == (-1, "ask") and not blurred and re.search(r"\bsmall|\bsize\b", text, re.I) and not re.search(r"\d", text)  # else it is about others, or only some
             if blurred == "hold" or limit != old_limit or told and not size or stated[0] > 0 or lifted:
                 s.set_meta("approval_unclear", blurred == "hold")
             if blurred:
                 ex.a._tell(f"approval-unclear:{p['id']}", "I could not read for sure which companies need your approval. " + (
-                    "Until you say it, every pilot order waits for your yes. " if blurred == "hold" else f"I still ask you for companies under {limit} people. ")
+                    "Until you say it, every pilot order waits for your yes. " if s.get_meta("approval_unclear") else f"I still ask you for companies under {limit} people. ")
                     + f"Which size do you mean? You wrote: {text}"[:400])
             size = size or s.get_meta("free_company_size", 0)  # a new price does not undo an older rule on size
             # the floor of the CRM belongs to the product that has a pilot price, never to a cheaper one

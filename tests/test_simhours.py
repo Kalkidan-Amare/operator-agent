@@ -1207,6 +1207,8 @@ def test_waiting_for_the_owner_does_not_replace_an_opt_out(run):
 
 @pytest.mark.parametrize("answer, holds, limit", [
     ("Companies under 40 people need my written approval.", False, 40), ("Small companies no longer need my approval.", False, 0),
+    ("Small companies with 30+ people don't need approval.", True, 0), ("Large companies do not need my approval.", True, 0), ("You do not need my approval to book calls.", True, 0),
+    ("Outreach mails no longer need my approval.", True, 0), ("Enterprise customers no longer need my approval.", True, 0),
     ("Product A pilot price is $4,500.", True, 0), ("Companies of 40+ people don't need approval.", True, 0)])
 def test_the_hold_on_all_orders_ends_when_the_owner_says_the_size_or_lifts_the_rule(run, answer, holds, limit):
     r = run()
@@ -1228,3 +1230,19 @@ def test_a_slot_time_is_read_in_each_form_and_a_broken_date_is_no_time():
     want = slot_time("2027-01-15 14:00 UTC")
     assert (want.isoformat(), slot_time("2027-01-15T14:00"), slot_time("d21 (Fri 15 Jan 2027, 14:00 UTC)")) == ("2027-01-15T14:00:00+00:00", want, want)
     assert slot_time("2027-13-45 14:00") is None and slot_time("15 Foo 2027, 14:00") is None
+
+
+def test_a_hand_off_that_names_the_live_price_does_not_replace_the_written_request(run):
+    hand = ("hand_to_owner", {"reason": "Small company, the pilot order at $4,500 needs written approval", "question": "Do you approve the pilot?"})
+    r = small(run, reply=[say(hand), say(AGREE), say(AGREE)])
+    agreed(r)
+    assert not r.s.ex.s.row("SELECT 1 FROM outbox WHERE tool='hand_to_owner'")
+    assert len(r.world.wrote("teamchat_request_approval")) == 1 and ordered(r) == []
+
+
+def test_the_owner_is_told_that_every_order_waits_while_the_hold_stands(run):
+    r = small(run)
+    r.s.change({"id": "c1", "new_rule": "Small companies need my approval before a pilot order."})
+    r.s.change({"id": "c2", "new_rule": "Small companies no longer need my approval."})
+    said = r.s.ex.s.row("SELECT args FROM outbox WHERE key LIKE '%approval-unclear:c2'")["args"]
+    assert needs_approval(r.s.ex, "p3", order=True) and "every pilot order waits" in said and "I still ask you" not in said
