@@ -240,6 +240,8 @@ def test_an_order_brings_one_mail_and_a_question_before_it_still_leaves(tmp_path
     ex.add_event("d1", "owner_decision", None, {"approval_id": "pilot:p1:delivery-harness", "decision": "approve"})
     ex.drain()
     assert [m["args"]["body"] for m in ex.service.seen("send_message")] == ["Who may see the orders?", "Your order is accepted."]
+    news = json.loads(ex.s.row("SELECT payload FROM events WHERE kind='pilot_status'")["payload"])
+    assert "Nothing waits for the owner any more" in news["means"]  # a live run told the customer that it still waited
 
 
 def test_an_order_that_is_not_accepted_is_not_a_pilot(tmp_path):

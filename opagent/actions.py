@@ -768,7 +768,8 @@ class Actions:
         self.data(row["prospect_id"], orders=orders | {row["key"]: "accepted"})
         self.stage(row["prospect_id"], "pilot_ordered", f"order {a['order_id']}")
         self.add_event(f"status:{row['key']}:accepted", "pilot_status", row["prospect_id"],
-                       {"order": row["key"], "status": "accepted", "request": a["request_text"]})
+                       {"order": row["key"], "status": "accepted", "request": a["request_text"],
+                        "means": "Every approval it needed is given and the work can start. Nothing waits for the owner any more."})
 
     def _handed(self, row, a, result):
         self.stage(row["prospect_id"], "with_owner", a["reason"])
