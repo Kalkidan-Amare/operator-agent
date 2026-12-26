@@ -296,7 +296,7 @@ class Executor:
             return True, []
         try:
             r = self.models.chat([c["model"]["name"], *c["model"].get("fallback", [])],
-                                 checker_messages(c["instructions"], text, products, claims, extra), temperature=0,
+                                 checker_messages(c["instructions"], text, products, claims, extra, self.p.order_news(st.prospect)), temperature=0,
                                  max_tokens=c["model"].get("max_output_tokens", 600), urgent=st.event["kind"] in FIRST)
             found = parse_json(r.text).get("unsupported")
             if not isinstance(found, list):

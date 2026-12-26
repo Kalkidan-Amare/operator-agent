@@ -102,8 +102,12 @@ def check_message(body: str, products: list[dict], claim_ids: list[str], inbound
     return list(dict.fromkeys(bad))
 
 
-def checker_messages(instructions: str, body: str, products: list[dict], claim_ids: list[str], extra: list[str] = ()) -> list[dict]:
+def checker_messages(instructions: str, body: str, products: list[dict], claim_ids: list[str], extra: list[str] = (),
+                     orders: list[str] = ()) -> list[dict]:
+    """orders: what is true about the reader's own orders. The product entry cannot know it."""
     src = "\n\n".join(f"{p['name']}\n{allowed_text(p, claim_ids, extra)}\n"
                       + "\n".join(o["answer"] for o in p["objections"]) for p in products)
+    if orders:
+        src += "\n\nThe reader's own orders\n" + "\n".join(orders)
     return [{"role": "system", "content": instructions},
             {"role": "user", "content": f"SOURCES\n{src}\n\nMESSAGE\n{body}"}]

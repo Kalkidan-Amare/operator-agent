@@ -186,6 +186,23 @@ class Policy:
         return [k["text"] for k in kept] + list(map(str, self.s.get_meta("calendar_slots", []))) \
             + [str(data[k]) for k in ("call", "orders") if k in data]
 
+    def order_news(self, prospect_id: str | None) -> list[str]:
+        """What is true about this prospect's own orders, in words, for the second reader of a mail."""
+        p = self.s.row("SELECT data FROM prospects WHERE id=?", prospect_id)
+        states = json.loads(p["data"]).get("orders", {}) if p else {}
+        out = []
+        for r in self.s.rows("SELECT key, state, args FROM outbox WHERE prospect_id=? AND tool='order_pilot' ORDER BY at, key", prospect_id):
+            ref = json.loads(r["args"]).get("product_ref")
+            what = f"a change to {ref}" if ref else "a pilot"
+            status = states.get(r["key"])
+            if r["state"] == "waiting":
+                out.append(f"The reader's order for {what} is written and waits for the owner's approval. It is not accepted yet.")
+            elif status == "accepted":
+                out.append(f"The reader's order for {what} is accepted. The owner approved it, and it is with our builders, who do the work next.")
+            elif status:
+                out.append(f"The reader's order for {what} now has this state: {status}.")
+        return out
+
     def products_for(self, prospect_id: str) -> list[dict]:
         p = self.s.row("SELECT product FROM prospects WHERE id=?", prospect_id)
         live = [x for x in self.r.all("product") if x["status"] == "live"]

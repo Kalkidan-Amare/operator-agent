@@ -189,6 +189,23 @@ def test_order_waits_goes_out_once_and_only_a_yes_counts(tmp_path):
     assert [m["args"]["body"] for m in ex.service.seen("send_message")] == ["Your order is accepted."]
 
 
+def test_the_second_reader_knows_the_state_of_the_readers_own_order(tmp_path):
+    order = {"kind": "change", "product_ref": "svc-returns", "request_text": "A return without a receipt goes to a person."}
+    ex = build(tmp_path, {"pilot_agreed": [say(("order_pilot", order), mail("It waits for the owner."))],
+                          "pilot_status": [say(mail("Your change is accepted."))]})
+    read = []
+    ex.models.checker = lambda text: read.append(text) or []
+    talk(ex)
+    ex.s.run("DELETE FROM events")
+    ex.add_event("a1", "pilot_agreed", "p1", {"person": "hana"})
+    ex.drain()
+    assert "order for a change to svc-returns is written and waits for the owner" in read[0] and "is accepted" not in read[0]
+    ex.add_event("d1", "owner_decision", None, {"approval_id": "change:p1:a1", "decision": "approve"})
+    ex.drain()
+    assert "order for a change to svc-returns is accepted. The owner approved it" in read[1] and "waits for the owner" not in read[1]
+    assert ex.p.order_news("p2") == []
+
+
 def test_an_order_that_is_not_accepted_is_not_a_pilot(tmp_path):
     ex = build(tmp_path, {"pilot_agreed": [say(("order_pilot", {"kind": "new_product", "request_text": "x"}))]})
     ex.service.fail["order_pilot"] = ["not accepted"]
