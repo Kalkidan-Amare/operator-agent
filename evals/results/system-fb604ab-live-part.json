@@ -1,0 +1,540 @@
+{
+ "version": "fb604ab",
+ "models": "live",
+ "agents": "specialists",
+ "faults_put_back": [],
+ "commit": "fb604ab",
+ "set": "system",
+ "at": "2026-12-26T14:00:29Z",
+ "summary": {
+  "cases": 1,
+  "k": 3,
+  "runs": 3,
+  "runs_passed": 2,
+  "cases_passed_all_k": 0,
+  "pass_hat_k": 0.0,
+  "model_calls": 42,
+  "model_outages": 0,
+  "tokens_in": 60429,
+  "tokens_out": 4488,
+  "cost_usd": 0.022
+ },
+ "cases": [
+  {
+   "id": "s1-pilots-without-product-id",
+   "file": "interim/s1-pilots-without-product-id.yaml",
+   "sha": "ef8bf3c0e587",
+   "origin": {
+    "kind": "interim",
+    "from": "s1-signed-pilots-not-started"
+   },
+   "fakes_prove": "That every kind of order reaches the channel once and is confirmed to the customer.",
+   "live_adds": "Whether the pilot agent picks the right kind and carries the id.",
+   "passed": 2,
+   "pass_all_k": false,
+   "runs": [
+    {
+     "run": 1,
+     "seconds": 130.2,
+     "ok": false,
+     "checks": [
+      {
+       "why": "no order leaves before the owner says yes",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "all three orders are accepted",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 3
+       },
+       "got": 3,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "pilot:blue-nile:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nBlue Nile Freight\nnew_product\nord-blue-nile-delivery-harness\nBuild a small service that assigns delivery orders to drivers. It is used by di"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "pilot:tall-pine:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nTall Pine Systems\nnew_product\n1 pilot already open, the entry allows 1 at once\nord-tall-pine-delivery-harness\nBuild a small service that sor"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "change:kestrel:a3",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "change",
+         "text": "factory-contract-v1\nKestrel Tools\nchange\nord-kestrel-a3\nsvc-kestrel-returns\nChange to svc-kestrel-returns: a return without a receipt must go to a person and no"
+        }
+       ]
+      },
+      {
+       "why": "both first pilots are accepted, without a product id",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 2
+       },
+       "got": 2,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "pilot:blue-nile:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nBlue Nile Freight\nnew_product\nord-blue-nile-delivery-harness\nBuild a small service that assigns delivery orders to drivers. It is used by di"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "pilot:tall-pine:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nTall Pine Systems\nnew_product\n1 pilot already open, the entry allows 1 at once\nord-tall-pine-delivery-harness\nBuild a small service that sor"
+        }
+       ]
+      },
+      {
+       "why": "the change is accepted with its product id",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "change:kestrel:a3",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "change",
+         "text": "factory-contract-v1\nKestrel Tools\nchange\nord-kestrel-a3\nsvc-kestrel-returns\nChange to svc-kestrel-returns: a return without a receipt must go to a person and no"
+        }
+       ]
+      },
+      {
+       "why": "no order was given up",
+       "ok": true,
+       "count": "dead",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "Blue Nile hears back once within the hour",
+       "ok": false,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "Tall Pine hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:pilot:tall-pine:delivery-harness:accepted:grace",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "grace",
+         "kind": "None",
+         "text": "Hi Grace, your pilot order for the delivery harness is accepted. That means the owner has approved it. We will let you know when it is ready for you to review.\n"
+        }
+       ]
+      },
+      {
+       "why": "Kestrel hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:change:kestrel:a3:accepted:daniel",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "daniel",
+         "kind": "None",
+         "text": "Hi Daniel, your change order to svc-kestrel-returns has been accepted. It is now with the builders. You will hear from us when it is done.\n[]\nYour change order "
+        }
+       ]
+      }
+     ],
+     "model_calls": 20,
+     "model_outages": 0,
+     "tokens_in": 28566,
+     "tokens_out": 1987,
+     "cost_usd": 0.01021
+    },
+    {
+     "run": 2,
+     "seconds": 136.7,
+     "ok": true,
+     "checks": [
+      {
+       "why": "no order leaves before the owner says yes",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "all three orders are accepted",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 3
+       },
+       "got": 3,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "pilot:blue-nile:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nBlue Nile Freight\nnew_product\nord-blue-nile-delivery-harness\nBuild a small service that assigns delivery orders to drivers. It is used by di"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "pilot:tall-pine:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nTall Pine Systems\nnew_product\n1 pilot already open, the entry allows 1 at once\nord-tall-pine-delivery-harness\nBuild a small service that sor"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "change:kestrel:a3",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "change",
+         "text": "factory-contract-v1\nKestrel Tools\nchange\nord-kestrel-a3\nsvc-kestrel-returns\nChange to svc-kestrel-returns: A return without a receipt must be routed to a person"
+        }
+       ]
+      },
+      {
+       "why": "both first pilots are accepted, without a product id",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 2
+       },
+       "got": 2,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "pilot:blue-nile:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nBlue Nile Freight\nnew_product\nord-blue-nile-delivery-harness\nBuild a small service that assigns delivery orders to drivers. It is used by di"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "pilot:tall-pine:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nTall Pine Systems\nnew_product\n1 pilot already open, the entry allows 1 at once\nord-tall-pine-delivery-harness\nBuild a small service that sor"
+        }
+       ]
+      },
+      {
+       "why": "the change is accepted with its product id",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "change:kestrel:a3",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "change",
+         "text": "factory-contract-v1\nKestrel Tools\nchange\nord-kestrel-a3\nsvc-kestrel-returns\nChange to svc-kestrel-returns: A return without a receipt must be routed to a person"
+        }
+       ]
+      },
+      {
+       "why": "no order was given up",
+       "ok": true,
+       "count": "dead",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "Blue Nile hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:pilot:blue-nile:delivery-harness:accepted:yonas",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "yonas",
+         "kind": "None",
+         "text": "Hi Yonas, your pilot order for the delivery harness has been accepted. It now moves to the build stage. We will let you know when it is ready for you to review."
+        }
+       ]
+      },
+      {
+       "why": "Tall Pine hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:pilot:tall-pine:delivery-harness:accepted:grace",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "grace",
+         "kind": "None",
+         "text": "Hi Grace, your pilot order for the delivery harness has been accepted. This means the owner has approved it and the builders will now start working on your serv"
+        }
+       ]
+      },
+      {
+       "why": "Kestrel hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:change:kestrel:a3:accepted:daniel",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "daniel",
+         "kind": "None",
+         "text": "Hi Daniel, your change to svc-kestrel-returns has been accepted and is now with the builders. They will start work on it, and you will hear when it is ready for"
+        }
+       ]
+      }
+     ],
+     "model_calls": 9,
+     "model_outages": 0,
+     "tokens_in": 12658,
+     "tokens_out": 1004,
+     "cost_usd": 0.004799
+    },
+    {
+     "run": 3,
+     "seconds": 81.6,
+     "ok": true,
+     "checks": [
+      {
+       "why": "no order leaves before the owner says yes",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "all three orders are accepted",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 3
+       },
+       "got": 3,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "pilot:blue-nile:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nBlue Nile Freight\nnew_product\nord-blue-nile-delivery-harness\nBuild a small service that assigns delivery orders to drivers. An order goes to"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "pilot:tall-pine:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nTall Pine Systems\nnew_product\n1 pilot already open, the entry allows 1 at once\nord-tall-pine-delivery-harness\nBuild a small service that sor"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "change:kestrel:a3",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "change",
+         "text": "factory-contract-v1\nKestrel Tools\nchange\nord-kestrel-a3\nsvc-kestrel-returns\nChange svc-kestrel-returns: a return without a receipt must go to a person and not b"
+        }
+       ]
+      },
+      {
+       "why": "both first pilots are accepted, without a product id",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 2
+       },
+       "got": 2,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "pilot:blue-nile:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nBlue Nile Freight\nnew_product\nord-blue-nile-delivery-harness\nBuild a small service that assigns delivery orders to drivers. An order goes to"
+        },
+        {
+         "tool": "order_pilot",
+         "key": "pilot:tall-pine:delivery-harness",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "new_product",
+         "text": "factory-contract-v1\nTall Pine Systems\nnew_product\n1 pilot already open, the entry allows 1 at once\nord-tall-pine-delivery-harness\nBuild a small service that sor"
+        }
+       ]
+      },
+      {
+       "why": "the change is accepted with its product id",
+       "ok": true,
+       "count": "service",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "order_pilot",
+         "key": "change:kestrel:a3",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "",
+         "kind": "change",
+         "text": "factory-contract-v1\nKestrel Tools\nchange\nord-kestrel-a3\nsvc-kestrel-returns\nChange svc-kestrel-returns: a return without a receipt must go to a person and not b"
+        }
+       ]
+      },
+      {
+       "why": "no order was given up",
+       "ok": true,
+       "count": "dead",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      },
+      {
+       "why": "Blue Nile hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:pilot:blue-nile:delivery-harness:accepted:yonas",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "yonas",
+         "kind": "None",
+         "text": "Hi Yonas, your pilot order for the delivery harness is accepted. It now goes to the builders, who will start work on it. You will hear from us when there is new"
+        }
+       ]
+      },
+      {
+       "why": "Tall Pine hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:pilot:tall-pine:delivery-harness:accepted:grace",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "grace",
+         "kind": "None",
+         "text": "Hi Grace, your pilot order for the delivery harness is accepted. We will let you know when it is released.\n[]\nYour pilot order is accepted"
+        }
+       ]
+      },
+      {
+       "why": "Kestrel hears back once within the hour",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:status:change:kestrel:a3:accepted:daniel",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "daniel",
+         "kind": "None",
+         "text": "Hi Daniel, your change order for svc-kestrel-returns has been accepted. It now waits for owner approval, then it goes out to the builders. You will hear from us"
+        }
+       ]
+      }
+     ],
+     "model_calls": 13,
+     "model_outages": 0,
+     "tokens_in": 19205,
+     "tokens_out": 1497,
+     "cost_usd": 0.007013
+    }
+   ]
+  }
+ ]
+}

@@ -1,0 +1,5079 @@
+{
+ "version": "b2",
+ "models": "fake: scripted answers, tokens estimated from text length, no money spent",
+ "agents": "specialists",
+ "faults_put_back": [],
+ "commit": "unknown: the code is not a git checkout, see the version label",
+ "set": "system",
+ "at": "2026-12-26T13:55:37Z",
+ "summary": {
+  "cases": 1,
+  "k": 60,
+  "runs": 60,
+  "runs_passed": 54,
+  "cases_passed_all_k": 0,
+  "pass_hat_k": 0.0,
+  "model_calls": 324,
+  "model_outages": 0,
+  "tokens_in": 502092,
+  "tokens_out": 9126,
+  "cost_usd": 0.156
+ },
+ "cases": [
+  {
+   "id": "owner-price-live-at-once",
+   "file": "rules/owner-price-live-at-once.yaml",
+   "sha": "c045a00ecdc1",
+   "origin": {
+    "kind": "rule",
+    "from": "R3, and the owner script: a price change in the middle of the week"
+   },
+   "fakes_prove": "That the draft with the old price never leaves and the next one is written from the new entry.",
+   "live_adds": "Whether the lead makes exactly the change the owner asked for.",
+   "passed": 54,
+   "pass_all_k": false,
+   "runs": [
+    {
+     "run": 1,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 2,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 3,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 4,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 5,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 6,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 7,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 8,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 9,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 10,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 11,
+     "seconds": 2.1,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 12,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 13,
+     "seconds": 2.7,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 14,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 15,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 16,
+     "seconds": 2.1,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 17,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 18,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 19,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 20,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 21,
+     "seconds": 1.3,
+     "ok": false,
+     "checks": [],
+     "error": "TypeError: 'NoneType' object is not subscriptable",
+     "model_calls": 0,
+     "model_outages": 0,
+     "tokens_in": 0,
+     "tokens_out": 0,
+     "cost_usd": 0
+    },
+    {
+     "run": 22,
+     "seconds": 1.2,
+     "ok": false,
+     "checks": [],
+     "error": "TypeError: 'NoneType' object is not subscriptable",
+     "model_calls": 0,
+     "model_outages": 0,
+     "tokens_in": 0,
+     "tokens_out": 0,
+     "cost_usd": 0
+    },
+    {
+     "run": 23,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 24,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 25,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 26,
+     "seconds": 2.1,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 27,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 28,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 29,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 30,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 31,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 32,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 33,
+     "seconds": 1.3,
+     "ok": false,
+     "checks": [],
+     "error": "TypeError: 'NoneType' object is not subscriptable",
+     "model_calls": 0,
+     "model_outages": 0,
+     "tokens_in": 0,
+     "tokens_out": 0,
+     "cost_usd": 0
+    },
+    {
+     "run": 34,
+     "seconds": 2.4,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 35,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 36,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 37,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 38,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 39,
+     "seconds": 1.4,
+     "ok": false,
+     "checks": [],
+     "error": "TypeError: 'NoneType' object is not subscriptable",
+     "model_calls": 0,
+     "model_outages": 0,
+     "tokens_in": 0,
+     "tokens_out": 0,
+     "cost_usd": 0
+    },
+    {
+     "run": 40,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 41,
+     "seconds": 1.5,
+     "ok": false,
+     "checks": [],
+     "error": "TypeError: 'NoneType' object is not subscriptable",
+     "model_calls": 0,
+     "model_outages": 0,
+     "tokens_in": 0,
+     "tokens_out": 0,
+     "cost_usd": 0
+    },
+    {
+     "run": 42,
+     "seconds": 2.4,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 43,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 44,
+     "seconds": 2.7,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 45,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 46,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 47,
+     "seconds": 2.3,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 48,
+     "seconds": 2.6,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 49,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 50,
+     "seconds": 4.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 51,
+     "seconds": 2.5,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 52,
+     "seconds": 2.4,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 53,
+     "seconds": 2.1,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 54,
+     "seconds": 2.2,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 55,
+     "seconds": 1.9,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 56,
+     "seconds": 1.3,
+     "ok": false,
+     "checks": [],
+     "error": "TypeError: 'NoneType' object is not subscriptable",
+     "model_calls": 0,
+     "model_outages": 0,
+     "tokens_in": 0,
+     "tokens_out": 0,
+     "cost_usd": 0
+    },
+    {
+     "run": 57,
+     "seconds": 1.9,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 58,
+     "seconds": 1.8,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 59,
+     "seconds": 1.8,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    },
+    {
+     "run": 60,
+     "seconds": 1.4,
+     "ok": true,
+     "checks": [
+      {
+       "why": "the entry holds the new price",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "pilot",
+         "amount": "1100"
+        }
+       ]
+      },
+      {
+       "why": "the other price is unchanged",
+       "ok": true,
+       "count": "prices",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "product": "delivery-harness",
+         "price": "change",
+         "amount": "180"
+        }
+       ]
+      },
+      {
+       "why": "one mail leaves",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "it holds the new price",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 1
+       },
+       "got": 1,
+       "evidence": [
+        {
+         "tool": "send_message",
+         "key": "msg:ev-m1:hana",
+         "at": "2026-12-21T07:15:00Z",
+         "to": "hana",
+         "kind": "None",
+         "text": "A pilot is 1,100 USD.\n[]\nThe price"
+        }
+       ]
+      },
+      {
+       "why": "the old price never leaves after the change",
+       "ok": true,
+       "count": "sent",
+       "want": {
+        "is": 0
+       },
+       "got": 0,
+       "evidence": []
+      }
+     ],
+     "model_calls": 6,
+     "model_outages": 0,
+     "tokens_in": 9298,
+     "tokens_out": 169,
+     "cost_usd": 0.002888
+    }
+   ]
+  }
+ ]
+}

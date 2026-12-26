@@ -18,6 +18,7 @@ EVAL_CODE=<folder with another commit> .venv/bin/python -m evals.run --fake --ve
 - Fake runs differ only in the timing of threads and processes. Their pass^3 is about races, not about steady models.
 - Token counts of fake runs are estimates (text length / 4). No money was spent.
 - First live results: [11 of 13 cases passed](results/system-6de2c35-live-part.json), one run each, 78 model calls, 0.0426 USD at list prices. `s1` and `impossible-ask` failed. One run each is a small sample.
+- Last live result of `s1`: [3 of 3](results/system-062f50d-live-part.json), after four versions that failed. The way there is in [FAILURES.md](../FAILURES.md).
 - Second live results: [`s1` 0 of 3, `impossible-ask` 3 of 3](results/system-07b80fe-live-part.json), three runs each, 97 model calls, 0.049 USD at list prices. The cause of s1 is in [FAILURES.md](../FAILURES.md).
 
 ## Results with scripted models, k=3, 25 December

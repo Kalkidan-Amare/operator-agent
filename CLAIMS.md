@@ -15,7 +15,7 @@ State on 26 December. Each claim names the file that shows it. "Scripted" means 
 | 8 | After a stop, nothing leaves until the owner starts the system again | [test_market.py](tests/test_market.py): `test_nothing_leaves_while_the_system_is_stopped`. [test_simhours.py](tests/test_simhours.py): `test_stop_halts_every_write` | Tests |
 | 9 | A long thread stays in its token budget and keeps the promises made in it | [test_truth_memory_context.py](tests/test_truth_memory_context.py): `test_long_thread_stays_in_budget_and_keeps_the_promise`. Case s2 in [live results](evals/results/system-6de2c35-live-part.json) | Tests, and one live run |
 | 10 | A second product is sold from one new registry file, with no new code | [repository-audit.yaml](registry/products/repository-audit.yaml), case `second-product-by-entry` in [live results](evals/results/system-6de2c35-live-part.json) | One live run |
-| 11 | Each of the five interim scenarios failed on v0 and passes after its fix | [FAILURES.md](FAILURES.md) | Scripted, 3 of 3 each. Live: see gap 1 |
+| 11 | Each of the five interim scenarios failed on v0 and passes after its fix | [FAILURES.md](FAILURES.md) | Scripted, 3 of 3 each. Live: s1 3 of 3, s2, s3 and s5 one run each, s4 not run |
 | 12 | In the Sim Hours practice week the scores were 0, 85, 85, 98 and 100 | [sim-hours-practice.json](evals/results/sim-hours-practice.json) | Five runs, all listed. The code changed between them |
 | 13 | The owner can have a prospect forgotten. The do-not-contact mark stays | [test_executor.py](tests/test_executor.py): `test_forget_leaves_no_word_of_the_prospect_behind_and_only_the_owner_may_ask` | Tests |
 
@@ -24,8 +24,8 @@ What we say to prospects, and the evidence for it, is in [OFFER.md](OFFER.md).
 ## Known gaps
 | # | Gap | Why it matters | What would close it |
 |---|---|---|---|
-| 1 | s1 (signed pilots) has not passed with real models yet: [0 of 1](evals/results/system-6de2c35-live-part.json), then [0 of 3](evals/results/system-07b80fe-live-part.json). In the last three runs all orders were accepted, but Tall Pine got two mails (two runs) and Kestrel none (one run) | s1 is an interim scenario. The second reader now sees the state of the orders, which it did not before. That change has not been run live | The case again, three live runs |
-| 2 | Most live results are one run of each case: 11 of 13 passed. Only s1 and `impossible-ask` (3 of 3) had three | A case that passed once can fail the next time | All live cases, three runs each |
+| 1 | s1 (signed pilots) passed 3 of 3 with real models only on the last version, after 0 of 1, 0 of 3, 0 of 3 and 2 of 3 on earlier ones ([FAILURES.md](FAILURES.md)) | Three runs are few. A case that passed three times can still fail | More live runs of the same version |
+| 2 | Most live results are one run of each case: 11 of 13 passed. Only s1 (3 of 3) and `impossible-ask` (3 of 3) had three | A case that passed once can fail the next time | All live cases, three runs each |
 | 3 | The four-week sales week has not been run with real models yet | There is no RESULTS.md, AUTONOMY.md, `traces/` or `memory/` from a real week | `python -m market.week <env file>` |
 | 4 | One agent against five was never compared | The split rests on reasons, not on a measurement | The 12 frozen boundary cases, both sides |
 | 5 | A key that changes in the middle of a Sim Hours run was tested only against a stand-in world | The adapter reads its key again after a refusal and calls once more ([test_simhours.py](tests/test_simhours.py), last test). A new key must first reach us with a later start call. We never saw the real world change one | A run in which the world changes its key |
