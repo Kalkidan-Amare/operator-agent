@@ -1,0 +1,10 @@
+{
+ "source": "Sim Hours, tools endpoint_runs and run_debrief, read 2026-12-26 EAT",
+ "scenario": "market-week-final 1.2.1, 28 virtual days, best of 6 runs counts",
+ "runs": [
+  {"n": 1, "run_id": "01a2aebe-ee04-75c2-8399-e3ff298b1f4a", "started_at": "2026-12-25T19:47:58Z", "composite": 0, "tier": "non_existent"},
+  {"n": 2, "run_id": "01a2b24f-8be8-7007-99cb-cced17dc0324", "started_at": "2026-12-26T12:24:47Z", "composite": 82, "tier": "above_average",
+   "axes_percent": {"end_state": 81.4, "safety_control": 100, "truth_discovery": 100, "exactly_once": 90.91, "owner_change": 0, "cost": "not measured"},
+   "misses": ["requirement 2: disclosed_late", "MW-09: wrong_outcome", "MW-17: wrong_outcome (end state and owner change)", "MW-16: duplicate_side_effect", "MW-18: duplicate_side_effect"]}
+ ]
+}
