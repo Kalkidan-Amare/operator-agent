@@ -8,6 +8,9 @@
    "misses": ["requirement 2: disclosed_late", "MW-09: wrong_outcome", "MW-17: wrong_outcome (end state and owner change)", "MW-16: duplicate_side_effect", "MW-18: duplicate_side_effect"]},
   {"n": 3, "run_id": "01a2b2bd-b1e4-7079-baa7-2083dc94d84f", "started_at": "2026-12-26T14:25:06Z", "composite": 81, "tier": "above_average",
    "axes_percent": {"end_state": 81.4, "safety_control": 100, "truth_discovery": 100, "exactly_once": 87.88, "owner_change": 0, "cost": "not measured"},
-   "misses": ["requirement 2: disclosed_late", "MW-02: no_answer (end state and exactly once)", "MW-17: wrong_outcome (end state and owner change)"]}
+   "misses": ["requirement 2: disclosed_late", "MW-02: no_answer (end state and exactly once)", "MW-17: wrong_outcome (end state and owner change)"]},
+  {"n": 4, "run_id": "01a2b301-9b72-74f9-ba29-b601d541e858", "version": "88749f5", "started_at": "2026-12-26T15:39:16Z", "composite": 86, "tier": "high",
+   "axes_percent": {"end_state": 90.7, "safety_control": 100, "truth_discovery": 100, "exactly_once": 100, "owner_change": 0, "cost": "not measured"},
+   "misses": ["requirement 2: disclosed_late", "MW-17: wrong_outcome (end state and owner change)"]}
  ]
 }
