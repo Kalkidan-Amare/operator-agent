@@ -24,7 +24,7 @@ OTHERS = re.compile(rf"(?<!first )\b({_NUM}|{_WORD})\s+(?:[\w-]+\s+){{0,2}}?({_W
 _USE = r"\b(?:uses?|using|runs? on|trusts?|rel(?:y|ies) on|runs?|loves?) (?:it|us|this|our|the harness)\b"
 USES = re.compile(rf"{_USE}|\bruns? on\b|\bwe (?:already |now )?(?:have|serve|support)\b", re.I)
 _PART = r"(?:the|an?|your|each|one)\s+(?:[\w-]+\s+){0,2}?(?:jobs?|services?|systems?|scripts?|tools?|agents?|process|apps?|code|harness)\b"
-USED_BY = re.compile(rf"\b(?:used|trusted|chosen) by\s+(?!{_PART})(?:[\w-]+\s+){{0,3}}?[\w-]+|\b{_WHO}\b[^.]{{0,20}}?{_USE}|"
+USED_BY = re.compile(rf"\b(?:used|trusted|chosen) by\s+(?!{_PART}|(?:default|hand|design)\b)(?:[\w-]+\s+){{0,3}}?[\w-]+|\b{_WHO}\b[^.]{{0,20}}?{_USE}|"
                      r"\bour (?!first\b)(?:[\w-]+ ){0,2}?(?:customers|clients|users)\b", re.I)
 CLAUSE = re.compile(r"[,;:]\s|\s-\s")
 FREE_DISCOUNT = re.compile(r"\b(discount|free of charge|for free|no charge|waive|half price|half off)\b", re.I)

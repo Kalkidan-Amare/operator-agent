@@ -97,7 +97,10 @@ def test_opt_out_is_recorded_and_a_colleague_who_writes_first_is_noted(tmp_path)
     assert ex.service.seen("record_inbound_contact") == [] and ex.service.seen("send_message") == []
     ex.add_event("ev-m2", "reply", "p1", {"mail_id": "m2", "person": "colleague", "body": "I have a question."})
     ex.a.flush()
-    assert [(r["key"], r["args"]["person"]) for r in ex.service.seen("record_inbound_contact")] == [("inbound:ev-m2", "colleague")]
+    assert [(r["key"], r["args"]["person"]) for r in ex.service.seen("record_inbound_contact")] == [("inbound:colleague", "colleague")]
+    ex.add_event("ev-m3", "reply", "p1", {"mail_id": "m3", "person": "colleague", "body": "And one more question."})
+    ex.a.flush()
+    assert len(ex.service.seen("record_inbound_contact")) == 1  # the second graded run counted a second record as a duplicate
 
 
 def test_opt_out_stops_waiting_mail_and_calls_no_model(tmp_path):

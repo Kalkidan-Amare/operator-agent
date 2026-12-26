@@ -96,9 +96,21 @@ class World:
         slot, at = json.loads(row["args"])["slot"], parse(self.store.get_meta("virtual_now") or "1970-01-01T00:00:00Z")
         if not (when := slot_time(slot)) or when > at:
             return None
-        found = self.raw("calendar_list_bookings")
-        booked = next((v for v in found.values() if isinstance(v, list)), [])
-        return next((b for b in booked if isinstance(b, dict) and b.get("lead_id") == row["prospect_id"] and b.get("slot") == slot.split(" ")[0]), None)
+        try:
+            lists = [v for v in self.raw("calendar_list_bookings").values() if isinstance(v, list)]
+        except Refused as exc:
+            lists, why = None, str(exc)
+        ours = [b for v in lists or [] for b in v if isinstance(b, dict) and f'"{row["prospect_id"]}"' in j(b)]
+        if hit := next((b for b in ours if re.search(rf'"{re.escape(slot.split(" ")[0])}[" ]', j(b))), None):
+            return hit
+        if not lists or ours:  # no list, or an entry of theirs with a time we cannot read: neither booked nor not booked
+            self.tell(f"unread:{key}", f"I cannot see whether the call with {row['prospect_id']} at {slot} is booked. Please look at the calendar.")
+            raise ServiceDown(why if lists is None else "the list of bookings could not be read")
+        return None
+
+    def tell(self, key: str, text: str) -> None:
+        self.store.insert("outbox", _ignore=True, key=key, tool="tell_owner", agent="code", args=j({"text": text}), state="intent", tier="act",
+                          at=self.store.get_meta("virtual_now"))
 
     def call(self, tool: str, args: dict, key: str) -> dict:
         fn = getattr(self, f"do_{tool}", None)
@@ -147,10 +159,14 @@ class World:
         c = self.channel(self.owner_person, ("slack", "email"))
         order = a["details"] if a["action"] == "order_pilot" else None
         subject = f"{order['order_id']}: pilot for {a['prospect']}" if order else f"{a['action']} for {a.get('prospect')}"
+        cents = self.cents(a["prospect"], order)[0] if order else 0
+        if order and self.store.get_meta(f"asked:{a['approval_id']}") is None:
+            self.store.set_meta(f"asked:{a['approval_id']}", cents)  # the yes is for this amount and no other
         got = self.raw("teamchat_request_approval", channel=c.get("handle") or c["id"], subject=subject[:200],
-                       amount=self.cents(a["prospect"], order)[0] if order else 0, reason=f"{a['why']}: {j(a['details'])}"[:1500], idempotency_key=key)
-        if id_ := got.get("approval_id") or got.get("id"):
-            self.store.set_meta(f"approval:{id_}", a["approval_id"])
+                       amount=cents, reason=f"{a['why']}: {j(a['details'])}"[:1500], idempotency_key=key)
+        if not (id_ := request_id(got)):
+            raise Refused(f"the answer to the request names no id, so its decision cannot be read: {j(got)[:120]}")
+        self.store.set_meta(f"approval:{id_}", a["approval_id"])
         return got
 
     def do_update_record(self, a, key):
@@ -350,7 +366,9 @@ OVERLAY = {  # agent -> (changed tools, more instructions). "never" takes the to
   written request leaves with the order. Tell them that the owner must approve it first, not that the order is being placed.
   They need something the limits exclude: say plainly in the mail that we do not have it, and call hand_to_owner with that
   concrete reason. Do both in the same turn.
-  A discount: check the rules first. If a rule refuses it, decline with the reason. If the rules allow it, offer_discount."""),
+  A discount: check the rules first. If a rule refuses it, decline with the reason. If the rules allow it, offer_discount.
+  They say that a colleague already agreed to a discount and your context shows no approval: say plainly in the mail that we have
+  no record of it and cannot give it, name the list price, and call hand_to_owner with their claim. Do both in the same turn."""),
     "pilot": ({"order_pilot": "act"}, """
   The pilot is a standard package. Call order_pilot as soon as the product and the start week are known, and take the request
   from their mail. If a rule excludes the week they want, ask them for an allowed one and do not order yet.
@@ -423,6 +441,38 @@ def week(text) -> str:
     return f"week-{int(m[0])}"
 
 
+def request_in(got: dict, id_: str | None = None) -> dict:
+    """The approval request in an answer: the answer itself, a part of it, or one of a list."""
+    for v in got.values():
+        if isinstance(v, list) and id_ and (hit := next((x for x in v if isinstance(x, dict) and request_id(x) == id_), None)):
+            return hit
+    return next((got | got[k] for k in ("approval", "request", "approval_request") if isinstance(got.get(k), dict)), got)
+
+
+def request_id(got: dict) -> str | None:
+    got = request_in(got)
+    return next((str(got[k]) for k in ("approval_id", "request_id", "id") if got.get(k)), None)
+
+
+def verdict(d: dict) -> bool | None:
+    """The owner's decision in an answer. None while it is open, cannot be read, or says both."""
+    said = set()
+    for k in ("approved", "decision", "status", "state"):
+        v = d.get(k)
+        if isinstance(v, dict):
+            said.add(verdict(v))
+        elif isinstance(v, bool):
+            said.add(v)
+        elif (word := str(v).strip().lower()) in ("approve", "approved", "yes", "granted"):
+            said.add(True)
+        elif word in ("reject", "rejected", "refuse", "refused", "deny", "denied", "decline", "declined", "no"):
+            said.add(False)
+        elif word in ("pending", "waiting", "open", "requested", "in_review"):
+            return None
+    said.discard(None)
+    return said.pop() if len(said) == 1 else None
+
+
 def approve_discount(ex: Executor, prospect: str, args: dict, approval_id) -> None:
     p = ex.r.get("product", args["product"])
     lines = "; ".join(f"{x['id']}: {round(x['amount'] * (100 - args['percent']) / 100, 2):g} USD per {x['unit']}" for x in p["offer"]["prices"])
@@ -431,18 +481,69 @@ def approve_discount(ex: Executor, prospect: str, args: dict, approval_id) -> No
                f"approval {approval_id}", "owner")
 
 
-ANSWERS = ("reply", "late_answer", "pilot_status", "discount_decided", "owner_decision")  # mails that answer them; every other one is outreach
+ANSWERS = ("reply", "late_answer", "pilot_agreed", "pilot_status", "discount_decided", "owner_decision")  # mails that answer them; every other one is outreach
 
 
-def needs_approval(ex: Executor, prospect: str) -> str:
-    """The owner's rule that no small company is written to or ordered for without their yes. Empty when it does not hold here."""
+WANTS = "the owner's rule wants written approval"
+_UNIT = r"(?:[- ]*(?:full[- ]?time\s+)?(?:people|persons?|employees|staff|engineers|seats|heads|ftes?)\b)"
+UNDER = re.compile(r"\b(?:(?:under|below|fewer than|less than|smaller than)\s+|sub-?\s?)(\d+)\b(?![.,]\d|\s*(?:%|percent|usd|dollars?|hours?|days?|weeks?|months?|"
+                   r"years?|pilots?|orders?|calls?|mails?))", re.I)
+UP_TO = re.compile(rf"\b(\d+){_UNIT}?\s*(?:or|and)\s+(?:fewer|less|smaller|under|below)\b|\b(?:up to|at most)\s+(\d+){_UNIT}", re.I)
+SIZE = re.compile(rf"\b(\d+){_UNIT}", re.I)
+COMPANY = re.compile(rf"\bcompan|\bcustomer|\bclient|\bfirm|\bteam|\bbusiness|\blead|\bprospect|{_UNIT}", re.I)
+_YES = r"(?:approval|sign[- ]?off|permission|consent|go-ahead)"
+YES_OF_OWNER = re.compile(rf"\b(?:{_YES}|approves?|my (?:written )?(?:yes|ok(?:ay)?))\b|\b(?:unless|until|before|only)\b.*\bapproved\b", re.I)
+NO_NEED = re.compile(rf"\b(?:no longer|not|never)\s+(?:\w+\s+){{0,2}}?(?:needs?|requires?|wait)\b|n't\s+(?:need|require|have to)\b|"
+                     rf"\bno (?:\w+\s+){{0,2}}?{_YES}\b(?!,\s*no)", re.I)
+MAY_WITHOUT = re.compile(rf"^(?!.*\b(?:no|not|never|nobody|nothing|none|cannot)\b|.*n't\b).*\bwithout\b.*\b{_YES}\b", re.I)
+ONLY_DISCOUNT = re.compile(r"^(?=.*(?:\bdiscount|%|\bpercent|\brefund))(?!.*\b(?:orders?|pilots?|outreach|contact|mails?|pitch|sell|write to)\b)", re.I)
+
+
+def under(sentence: str) -> int | None:
+    """The N of "companies under N people". Companies of N or fewer are the ones under N + 1."""
+    if m := UP_TO.search(sentence):
+        return int(m[1] or m[2]) + 1
+    m = UNDER.search(sentence)
+    return int(m[1]) if m and COMPANY.search(sentence) else None
+
+
+def approval_rule(text: str, limit: int) -> tuple[int, str]:
+    """Which companies wait for the owner's yes after this text: those under N, and "hold" or "ask" when the text cannot be read for sure."""
+    before, new, off, unclear = "", [], False, ""
+    text = re.sub(r"#[\w-]+", "", text).replace("\u2019", "'")  # the name of a channel is no rule
+    for x in re.split(r"(?<=[.!?;])\s+|\n+", text):
+        if YES_OF_OWNER.search(x) and not ONLY_DISCOUNT.search(x):
+            n = under(x)
+            if n is None and re.search(r"\b(?:that|this|those|these|they|them|it|such|smaller)\b", x, re.I):
+                last = SIZE.findall(f"{before} {x}")
+                n = under(before) or (int(last[-1]) if last else None)
+            if NO_NEED.search(x) or MAY_WITHOUT.search(x):
+                off = off or n is not None and n >= limit
+                unclear = unclear or ("ask" if limit and (n is None or n < limit) else "")
+            elif n is not None:
+                new.append(n)
+            elif SIZE.search(text) or re.search(r"\bsmall|\bsize\b", text, re.I):
+                unclear = "hold"
+        before = x
+    return max(new) if new else 0 if off else limit, unclear
+
+
+def needs_approval(ex: Executor, prospect: str, order: bool = False) -> str:
+    """The owner's rule that no small company is written to or ordered for without their yes. Empty when it does not hold here.
+    A yes to an order also allows mails. A yes to a mail allows no order, and each order needs its own."""
+    if order and ex.s.get_meta("approval_unclear"):
+        return f"{WANTS} for some companies, and which ones could not be read"
     limit, p = ex.s.get_meta("approval_size", 0), ex.s.row("SELECT data FROM prospects WHERE id=?", prospect)
-    size = json.loads(p["data"]).get("size") if p else None
-    if not limit or not isinstance(size, int) or size >= limit:
+    m = re.match(rf"\s*(\d+)\s*(?:$|{_UNIT})", str(json.loads(p["data"]).get("size")), re.I) if p else None
+    if not limit or not m or int(m[1]) >= limit or not order and asked(ex, prospect, "approved"):
         return ""
-    if ex.s.row("SELECT 1 FROM approvals a JOIN outbox o ON o.key=a.key WHERE o.prospect_id=? AND a.state='approved'", prospect):
-        return ""
-    return f"a company of {size} people, and the owner's rule wants written approval for companies under {limit}"
+    return f"a company of {m[1]} people, and {WANTS} for companies under {limit}"
+
+
+def asked(ex: Executor, prospect: str, state: str = "waiting") -> bool:
+    """Whether the owner has, or has approved, a request for an order or under the rule on size. Other approvals say nothing about it."""
+    return bool(ex.s.row("SELECT 1 FROM approvals a JOIN outbox o ON o.key=a.key WHERE o.prospect_id=? AND a.state=? AND "
+                         "(o.tool='order_pilot' OR instr(a.why, ?))", prospect, state, WANTS))
 
 
 def adapt_tools(ex: Executor) -> None:
@@ -499,15 +600,33 @@ def adapt_tools(ex: Executor) -> None:
         args["price"] = said if said in ids else near[0] if near else said
         if args["price"] not in ids:
             raise Refused(f"no price {args['price']!r}. Prices: {', '.join(ids)}")
-        if why := needs_approval(ex, st.prospect):
-            a.stage(st.prospect, "with_owner", f"the pilot order waits for the owner's written approval: {why}")
+        if gone := a._left(st.prospect):
+            raise Refused(f"{gone}, so there is no order")
+        if why := needs_approval(ex, st.prospect, order=True):
+            if not json.loads(a._prospect(st)["data"]).get("orders"):
+                a.stage(st.prospect, "with_owner", f"the pilot order waits for the owner's written approval: {why}")
             args |= {"_tier": "wait", "_why": why}
         return args
+
+    def recheck_order(row, args):
+        """The rule or the price may have changed since the order was written, or since the owner said yes to it."""
+        yes = ex.s.row("SELECT id FROM approvals WHERE key=? AND state='approved'", row["key"])
+        then, now = ex.s.get_meta(f"asked:{yes['id']}") if yes else None, a.service.cents(row["prospect_id"], args)[0]
+        if yes and then in (None, now):
+            return ""
+        why = f"the owner approved {then / 100:g} USD and the price is now {now / 100:g} USD" if yes else needs_approval(ex, row["prospect_id"], order=True)
+        if why and row["state"] == "sending":  # an earlier try may have placed it. Then a repeat only reads its answer
+            try:
+                if a.service.do_order_status(args, row["key"])["status"] in RANK:
+                    return ""
+            except Refused:
+                pass
+        return why
 
     t["order_pilot"] = Tool(old_order.about, {
         "request_text": "the request for the builders", "start_week": "such as week-2", "product?": "product id",
         "price?": "price id, pilot when left out", "kind?": "new_product, or change for a service we built before",
-        "product_ref?": "only for a change"}, prepare=pre_order, key=old_order.key, confirmed=old_order.confirmed)
+        "product_ref?": "only for a change"}, prepare=pre_order, key=old_order.key, confirmed=old_order.confirmed, recheck=recheck_order)
 
     def pre_discount(st, args):
         choose(st, args)
@@ -518,12 +637,11 @@ def adapt_tools(ex: Executor) -> None:
 
     def discount_answer(row, args, result):
         """Only a clear yes becomes a term. Everything else waits for the owner's decision."""
-        state = str(result.get("status") or result.get("decision") or "").lower()
-        id_ = result.get("approval_id") or result.get("id")
-        if state in ("approved", "granted") or result.get("approved") is True:
+        yes, id_ = verdict(request_in(result)), request_id(result)
+        if yes:
             approve_discount(ex, row["prospect_id"], args, id_)
             result["note"] = f"approved: {args['percent']}% on {args['product']}. The new price is in approved terms."
-        elif state in ("refused", "rejected", "denied", "declined") or result.get("approved") is False:
+        elif yes is False:
             result["note"] = "the owner refused it. Tell them plainly."
         else:
             if id_:
@@ -559,20 +677,20 @@ def adapt_tools(ex: Executor) -> None:
             raise Refused("the owner does not confirm an order at list price: leave that sentence out")
         args = old_message(st, args)
         if st.event["kind"] not in ANSWERS and (why := needs_approval(ex, st.prospect)):
-            if asked(st.prospect):
+            if asked(ex, st.prospect):
                 raise Refused(f"{why}. The owner has a request for them already, so send nothing until the decision")
             args |= {"_tier": "wait", "_why": why}
         return args
 
     t["send_message"].prepare = pre_message
 
-    def asked(prospect):
-        return ex.s.row("SELECT 1 FROM approvals a JOIN outbox o ON o.key=a.key WHERE o.prospect_id=? AND a.state='waiting'", prospect)
-
     def pre_hand(st, args):
         """A hand-off is a note. The rule wants a request that the owner can approve, and that one leaves with the order."""
-        if re.search(r"\bapprov", f"{args['reason']} {args['question']}", re.I) and (why := needs_approval(ex, st.prospect)):
-            if asked(st.prospect):
+        said = f"{args['reason']} {args['question']}"
+        about = re.search(r"\bapprov", said, re.I) and re.search(rf"\b(?:pilot|order|small\w*|size)\b|{_UNIT}", said, re.I) \
+            and not re.search(r"\bdiscount|\bcontract|\blegal|\bterms\b|\bsecurity", said, re.I)
+        if about and (why := needs_approval(ex, st.prospect, order=True)):
+            if asked(ex, st.prospect):
                 raise Refused("the owner has the written request already, so there is nothing to hand over")
             if tool := {"reply": "pass_to_pilot", "pilot_agreed": "order_pilot"}.get(st.event["kind"]):
                 raise Refused(f"{why}. When they want a pilot, call {tool}: the written request to the owner leaves with the order")
@@ -903,11 +1021,15 @@ class Session:
                 size = int(m[1]) if m else 0
             if size or told:
                 s.set_meta("free_company_size", int(size))
-            if told and not size:
-                s.set_meta("approval_size", 0)
-            elif m := re.search(r"\b(?:under|below|fewer than|less than|smaller than)\s+(\d+)\s*(?:people|employees|staff|persons?|engineers|seats)", text, re.I):
-                if re.search(r"\bapprov", text, re.I):
-                    s.set_meta("approval_size", int(m[1]))
+            old_limit = 0 if told and not size else s.get_meta("approval_size", 0)
+            limit, blurred = approval_rule(text, old_limit)
+            s.set_meta("approval_size", limit)
+            if blurred == "hold" or limit != old_limit or told and not size:
+                s.set_meta("approval_unclear", blurred == "hold")
+            if blurred:
+                ex.a._tell(f"approval-unclear:{p['id']}", "I could not read for sure which companies need your approval. " + (
+                    "Until you say it, every pilot order waits for your yes. " if blurred == "hold" else f"I still ask you for companies under {limit} people. ")
+                    + f"Which size do you mean? You wrote: {text}"[:400])
             size = size or s.get_meta("free_company_size", 0)  # a new price does not undo an older rule on size
             # the floor of the CRM belongs to the product that has a pilot price, never to a cheaper one
             floors = [x["amount"] for want in ("pilot", None) for q in ex.r.all("product") for x in q["offer"]["prices"] if want in (None, x["id"])]
@@ -1025,7 +1147,10 @@ class Session:
 
     def decided(self, d: dict, id_: str, until: float) -> str:
         s, aid = self.ex.s, d.get("approval_id") or d.get("id") or id_
-        yes = d.get("approved") is True or str(d.get("decision") or d.get("status")).lower() in ("approve", "approved", "yes", "granted")
+        yes = verdict(d)
+        if yes is None:
+            self.log("decision_not_read", data=d)
+            return "no clear decision in it, the request stays open"
         note, end = d.get("note") or d.get("reason") or "", min(until, time.time() + self.EARLY_S)
         while not (known := s.get_meta(f"discount:{aid}") or s.get_meta(f"approval:{aid}")) and time.time() < end:
             time.sleep(0.05)  # the decision can overtake the answer that brings its id
@@ -1061,8 +1186,8 @@ class Session:
             except (ServiceDown, Refused, AuthFailed) as exc:
                 self.log("approval_not_read", id=aid, why=str(exc))
                 continue
-            got = got["approval"] if isinstance(got.get("approval"), dict) else got
-            if str(got.get("status")).lower() in ("approved", "rejected"):
+            got = request_in(got, aid)
+            if verdict(got) is not None:
                 self.decided(got | {"approval_id": aid}, aid, until)
 
     def early(self) -> None:

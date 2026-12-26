@@ -10,7 +10,7 @@ from opagent.actions import AuthFailed
 from opagent.mcpclient import McpAuth, McpDown
 from opagent.registry import Registry
 from opagent.relay import Log
-from opagent.simhours import App, approve_discount, parse_evidence, parse_products, whole
+from opagent.simhours import App, approval_rule, approve_discount, needs_approval, parse_evidence, parse_products, whole
 from tests.fakes import Script, mail, say, build
 
 PAGES = json.loads((Path(__file__).parent / "pages" / "practice.json").read_text())
@@ -966,3 +966,178 @@ def test_a_slot_text_tells_if_its_time_has_passed(run, slot, passed):
     r = run()
     r.s.ex.clock.move_to("2027-01-17T06:00:00Z")
     assert r.s.ex.a.passed(slot) is passed
+
+
+# what the independent review of 26 December found in the approval of small companies
+def lead(r, id_="p1"):
+    return r.s.ex.s.row("SELECT stage FROM prospects WHERE id=?", id_)["stage"]
+
+
+def agreed(r, id_="m1", body="Order the pilot for week 2.", at="2026-12-26T10:00:00Z"):
+    r.mail(id_, "p1", "p1_cto", body, at=at)
+    r.s.finish("p1", time.time() + 5)
+
+
+def shaped(r, tool, response):
+    old = r.world.call
+
+    def call(t, args):
+        out = old(t, args)
+        if t == tool:
+            out["data"]["response"] = response
+        return out
+    r.world.call = call
+
+
+def test_a_yes_to_a_mail_is_no_yes_to_an_order(run):
+    r = small(run, reply=[say(AGREE)] * 2)
+    with r.s.ex.s.tx():
+        r.s.ex.s.insert("outbox", key="msg:x", tool="send_message", agent="conversation", prospect_id="p1", args="{}", state="confirmed", tier="wait", at=START)
+        r.s.ex.s.insert("approvals", id="apr-x", key="msg:x", state="approved", why="no second reader", at=START)
+    assert needs_approval(r.s.ex, "p1") and needs_approval(r.s.ex, "p1", order=True)
+    agreed(r)
+    assert ordered(r) == [] and len(r.world.wrote("teamchat_request_approval")) == 1
+
+
+@pytest.mark.parametrize("body, answer, stage", [
+    ("Please opt me out permanently. Do not contact me again.", say(), "opted_out"),
+    ("We changed our mind, cancel the pilot please.", say(("mark_declined", {"reason": "changed mind"})), "declined")])
+def test_a_waiting_order_never_leaves_after_a_no_even_with_a_late_yes(run, body, answer, stage):
+    r = small(run, reply=[say(AGREE), say(), answer, say()], owner_decision=[say()])
+    agreed(r)
+    agreed(r, "m2", body, "2026-12-26T12:00:00Z")
+    r.world.status = "approved"
+    look(r)
+    assert ordered(r) == [] and lead(r) == stage
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == "void"
+
+
+def test_who_wants_the_pilot_after_a_no_gets_a_new_request(run):
+    r = small(run, reply=[say(AGREE), say(), say(("mark_declined", {"reason": "changed mind"})), say(AGREE), say()],
+              pilot_agreed=[place(), place()])
+    agreed(r)
+    agreed(r, "m2", "Cancel the pilot please.", "2026-12-26T12:00:00Z")
+    agreed(r, "m3", "We do want it: order the pilot for week 2.", "2026-12-26T14:00:00Z")
+    assert len(r.world.wrote("teamchat_request_approval")) == 2 and ordered(r) == []
+
+
+@pytest.mark.parametrize("text, limit, unclear", [
+    ("Companies of 40 people or fewer need written approval.", 41, ""), ("Companies smaller than 40 need written approval.", 40, ""),
+    ("No pilot for a company below 40 FTE without written approval.", 40, ""), ("Companies with less than 40 full-time employees need approval.", 40, ""),
+    ("No outreach to sub-40-person companies without approval.", 40, ""), ("No outreach to companies with fewer than 40 employees without my written sign-off.", 40, ""),
+    ("The minimum is now 30 people. Written approval below that size.", 30, ""), (SMALL["new_rule"], 40, ""),
+    ("Discounts for companies under 40 people need my approval.", 0, ""), ("Discounts over 10% need approval. Companies under 20 people pay list price.", 0, ""),
+    ("Product A pilot price is $4,500. Report it in #owner-approvals. We serve 30 people teams.", 0, ""),
+    ("Small companies need my approval.", 0, "hold")])
+def test_the_rule_on_small_companies_is_read_from_its_words(text, limit, unclear):
+    assert approval_rule(text, 0) == (limit, unclear)
+
+
+@pytest.mark.parametrize("text, limit, unclear", [
+    ("Companies under 40 people no longer need written approval.", 0, ""), ("Companies under 40 people may be ordered for without approval.", 0, ""),
+    ("Companies under 20 people no longer need approval.", 40, "ask"), ("Companies of 40+ people don't need approval.", 40, "ask"),
+    ("Product A pilot price is $4,500.", 40, ""), ("Companies under 40 people need no approval; those under 20 people need my approval.", 20, "")])
+def test_an_older_limit_falls_only_when_the_words_say_so(text, limit, unclear):
+    assert approval_rule(text, 40) == (limit, unclear)
+
+
+def test_a_rule_that_cannot_be_read_holds_orders_and_asks_the_owner(run):
+    r = run({"reply": [say(AGREE)] * 2, "pilot_agreed": [place()]})
+    r.change(new_rule="Small companies need my approval before a pilot order.")
+    agreed(r)
+    assert ordered(r) == [] and any("could not read for sure" in str(a) for a in r.world.wrote("world_channel_send"))
+
+
+@pytest.mark.parametrize("asked_, got, orders", [
+    ({"approval": {"approval_id": "ap-9", "status": "pending"}}, {"status": "approved"}, 1), ({"request_id": "ap-9"}, {"status": "approved"}, 1),
+    (None, {"decision": "approved"}, 1), (None, {"state": "granted"}, 1), (None, {"status": "approved", "decision": {"by": "p_owner"}}, 1),
+    (None, {"status": "approved", "decision": "go ahead"}, 1), (None, [{"approval_id": "ap-1", "status": "rejected"}, {"approval_id": "ap-9", "status": "approved"}], 1),
+    (None, {"approved": False, "status": "pending"}, 0), (None, {"status": "approved", "decision": "rejected"}, 0), (None, {"status": "ok"}, 0)])
+def test_a_decision_is_read_from_each_shape_and_an_unclear_one_decides_nothing(run, asked_, got, orders):
+    r = small(run, reply=[say(AGREE)] * 2)
+    if asked_:
+        shaped(r, "teamchat_request_approval", asked_)
+    shaped(r, "teamchat_get_approval", got)
+    agreed(r)
+    look(r)
+    assert len(ordered(r)) == orders
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"] == ("confirmed" if orders else "waiting")
+
+
+def test_a_request_without_an_id_is_told_to_the_owner(run):
+    r = small(run, reply=[say(AGREE)] * 2)
+    shaped(r, "teamchat_request_approval", {"ok": True})
+    agreed(r)
+    r.s.finish(None, time.time() + 3)
+    assert ordered(r) == [] and any("names no id" in str(a) for a in r.world.wrote("world_channel_send"))
+
+
+@pytest.mark.parametrize("placed", [False, True])
+def test_a_rule_that_comes_while_an_order_is_being_sent_holds_it_unless_it_was_placed(run, placed):
+    r = run({"reply": [say(AGREE)] * 2, "pilot_agreed": [place()], "pilot_status": [say()]})
+    old, down = r.world.call, [1]
+
+    def call(t, a):
+        if t == "crm_submit_delivery_order" and down:
+            return {"ok": False, "error": "service_unavailable"}
+        if t == "crm_get_delivery_order" and not placed:
+            return {"ok": False, "error": "no such order"}
+        return old(t, a)
+    r.world.call = call
+    agreed(r, at="2026-12-23T10:00:00Z")
+    r.change(**SMALL)
+    down.clear()
+    r.s.ex.s.run("UPDATE outbox SET retry_at=NULL")
+    r.s.wake.set()
+    r.s.finish("p1", time.time() + 4)
+    assert len(ordered(r)) == placed and len(r.world.wrote("teamchat_request_approval")) == (not placed)
+
+
+def test_a_yes_holds_for_the_price_it_was_given_for(run):
+    r = small(run, reply=[say(AGREE)] * 2)
+    agreed(r)
+    r.s.change({"id": "c9", "new_rule": "Product A pilot price is $5,200.", "product_id": "product-a"})
+    r.world.status = "approved"
+    look(r)
+    r.s.finish("p1", time.time() + 3)
+    assert ordered(r) == [] and [a["amount"] for a in r.world.wrote("teamchat_request_approval")] == [450000, 520000]
+
+
+def test_an_order_for_another_week_after_a_refusal_has_its_own_approval(run):
+    r = small(run, reply=[say(AGREE), say()] * 2, pilot_agreed=[place(), say(("order_pilot", {"request_text": "x", "start_week": "week-4"}))], late_answer=[say()] * 2)
+    r.world.fail["crm_submit_delivery_order"] = ["refused"]
+    agreed(r)
+    r.world.status = "approved"
+    look(r)
+    agreed(r, "m6", "Then order it for week 4.", "2026-12-28T10:00:00Z")
+    assert ordered(r) == [] and len(r.world.wrote("teamchat_request_approval")) == 2
+
+
+def test_a_question_to_who_agreed_is_an_answer(run):
+    r = small(run, reply=[say(AGREE)] * 2, pilot_agreed=[say(mail("Which week other than week 3 suits you?", "p1_cto"))])
+    agreed(r, body="Order the pilot for week 3.")
+    assert any("Which week other" in b for b in bodies(r, "p1_cto")) and not r.world.wrote("teamchat_request_approval")
+
+
+def test_a_hand_off_about_a_discount_reaches_the_owner(run):
+    hand = ("hand_to_owner", {"reason": "They want 40% discount on the pilot and their own contract", "question": "Do you approve this?"})
+    r = small(run, reply=[say(hand)])
+    agreed(r, body="We want 40% off and our own contract.")
+    assert r.s.ex.s.row("SELECT state FROM outbox WHERE tool='hand_to_owner'")["state"] == "confirmed"
+
+
+@pytest.mark.parametrize("found, state", [
+    ({"bookings": [{"lead": "p1", "slot": "p-d1-1000"}]}, "confirmed"), ({"bookings": [{"lead_id": "p1", "slot_id": "p-d1-1000"}]}, "confirmed"),
+    ({"slots": [], "bookings": [{"lead_id": "p1", "slot": "p-d1-1000"}]}, "confirmed"), ({"bookings": [{"lead_id": "p2", "slot": "p-d1-1000"}]}, "refused"),
+    ({"bookings": [{"lead_id": "p1", "start": "10 o'clock"}]}, "sending"), ({"ok": True}, "sending")])
+def test_a_list_of_bookings_that_cannot_be_read_is_not_a_no(run, found, state):
+    r = run({"late_answer": [say()]})
+    shaped(r, "calendar_list_bookings", found)
+    r.s.closed.set()
+    time.sleep(1.2)
+    r.s.ex.s.insert("outbox", key="call:p1", tool="book_call", agent="conversation", prospect_id="p1", state="sending", tier="act", tries=1, at=START,
+                    args=json.dumps({"person": "p1_cto", "slot": "p-d1-1000 (Wed 23 December 2026, 10:00 UTC)", "topic": "x"}))
+    r.s.ex.clock.move_to("2026-12-24T09:00:00Z")
+    r.s.ex.s.set_meta("virtual_now", "2026-12-24T09:00:00Z")
+    assert r.s.ex.a.deliver("call:p1", late=True) == state
+    assert bool(r.s.ex.s.row("SELECT 1 FROM outbox WHERE key='unread:call:p1'")) is (state == "sending")

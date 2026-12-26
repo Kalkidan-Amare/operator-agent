@@ -66,6 +66,7 @@ class Tool:
     prepare: Callable | None = None            # (step, args) -> args, checked and bound by code
     key: Callable | None = None                # (step, args) -> outbox key
     confirmed: Callable | None = None          # (row, args, result) -> None, in the transaction that confirms
+    recheck: Callable | None = None            # (row, args) -> why the owner must decide first, asked just before it leaves
 
 
 OPEN = ("no answer from the service yet. Do it no second time and do not tell them that it is done: say that it is being confirmed. "
@@ -84,9 +85,14 @@ def slug(text: str) -> str:
 
 def slot_time(slot: str) -> datetime | None:
     """The time a slot text names: "2027-01-15 14:00 UTC" or "d21-1400 (Fri 15 January 2027, 14:00 UTC)". None when it names no date."""
-    for pattern, form in ((r"\d{4}-\d\d-\d\d \d\d:\d\d", "%Y-%m-%d %H:%M"), (r"\d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d", "%d %B %Y, %H:%M")):
+    for pattern, forms in ((r"\d{4}-\d\d-\d\d[ T]\d\d:\d\d", ("%Y-%m-%d %H:%M",)),
+                           (r"\d{1,2} [A-Z][a-z]+ \d{4}, \d\d:\d\d", ("%d %B %Y, %H:%M", "%d %b %Y, %H:%M"))):
         if m := re.search(pattern, str(slot)):
-            return datetime.strptime(m[0], form).replace(tzinfo=timezone.utc)
+            for form in forms:
+                try:
+                    return datetime.strptime(m[0].replace("T", " ") if m[0][0:4].isdigit() else m[0], form).replace(tzinfo=timezone.utc)
+                except ValueError:
+                    continue
     return None
 
 
@@ -214,6 +220,8 @@ class Actions:
             n += 1
         if not rows:
             return key, args
+        if name == "order_pilot" and rows[-1]["state"] == "void":  # dropped when they said no, before any service saw it. Now they want it again
+            return f"{key}~{n}", args | {"order_id": f"{args['order_id']}-{n}"}
         if rows[-1]["state"] != "refused" or not rows[-1]["result"]:  # it lives, or the owner said no, which has no result
             return rows[-1]["key"], args
         plain = lambda a: {k: v for k, v in a.items() if (k in ("slot", "person") if name == "book_call" else k != "order_id")}
@@ -301,6 +309,10 @@ class Actions:
                 # nothing left us yet, so a message that is no longer allowed can still be dropped
                 if row["tool"] == "send_message" and (bad := self._recheck(row, args)):
                     return self._void(row, bad)
+                if row["tool"] == "order_pilot" and row["state"] == "intent" and (gone := self._left(row["prospect_id"])):
+                    return self._void(row, [gone])
+                if tool and tool.recheck and (why := tool.recheck(row, args)):
+                    return self._back_to_owner(row, args, why)
                 self.s.run("UPDATE outbox SET state='sending', tries=tries+1 WHERE key=?", key)
                 try:
                     found = self.service.call(row["tool"], args, key)
@@ -417,6 +429,27 @@ class Actions:
                 self.s.run("UPDATE events SET state='new', retry_at=NULL WHERE id=? AND state='done'", row["event_id"])
         return "void"
 
+    def _left(self, prospect_id: str) -> str:
+        stage = self.s.row("SELECT stage FROM prospects WHERE id=?", prospect_id)["stage"]
+        return f"the prospect is {stage}" if stage in ("opted_out", "declined") else ""
+
+    def _back_to_owner(self, row: dict, args: dict, why: str) -> str:
+        """It was allowed when it was written and is not any more. An older approval is about something else, so a new one is asked for."""
+        with self.s.tx():
+            n = self.s.row("SELECT COUNT(*) n FROM approvals WHERE key LIKE ? || '~was%'", row["key"])["n"]
+            self.s.run("UPDATE approvals SET state='void', key=? WHERE key=?", f"{row['key']}~was{n + 1}", row["key"])
+            self.s.run("UPDATE outbox SET state='waiting', retry_at=NULL WHERE key=?", row["key"])
+            self._ask_approval(row["key"], row["tool"], args, self._step(row), why)
+        return "waiting"
+
+    def drop_orders(self, prospect_id: str) -> None:
+        """They said no. An order that has not left never leaves, also when the owner says yes to it later."""
+        for r in self.s.rows("SELECT key, state FROM outbox WHERE prospect_id=? AND tool='order_pilot' AND state IN ('waiting','intent')", prospect_id):
+            self._end(r["key"], "void", {"why": self._left(prospect_id)})
+            self.s.run("UPDATE approvals SET state='void' WHERE key=? AND state='waiting'", r["key"])
+            if r["state"] == "waiting":
+                self._tell(f"dropped:{r['key']}", f"The pilot order for {prospect_id} needs no decision any more: {self._left(prospect_id)}.")
+
     def entries_changed(self) -> None:
         """Called after an owner change: old drafts that wait are dropped, and first mails that wait for a template ask again."""
         for r in self.s.rows("SELECT * FROM outbox WHERE tool='send_message' AND state IN ('waiting','intent')"):
@@ -470,6 +503,8 @@ class Actions:
     def _declined(self, st, a):
         self._prospect(st)
         self.stage(st.prospect, "declined", a["reason"])
+        if self._left(st.prospect):
+            self.drop_orders(st.prospect)
         self.s.run("UPDATE prospects SET next_follow_up=NULL WHERE id=?", st.prospect)
 
     def _opted_out(self, st, a):
@@ -494,6 +529,7 @@ class Actions:
                                "AND p.opted_out_at IS NULL", prospect_id)  # a colleague of theirs is still in talks with us
             if not left or contact in people or not contact and not talks:
                 self.stage(prospect_id, "opted_out", "asked to be left alone")
+                self.drop_orders(prospect_id)
                 self.s.run("UPDATE prospects SET next_follow_up=NULL WHERE id=?", prospect_id)
 
     def _person(self, st: Step, id_: str) -> dict:

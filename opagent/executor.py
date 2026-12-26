@@ -87,7 +87,7 @@ class Executor:
             self._close(event_id, f"asked to be left alone ({wish}). No answer is sent.", prospect_id)
         else:
             if self.s.row("SELECT 1 FROM people WHERE prospect_id=? AND opted_out_at IS NOT NULL", prospect_id):
-                self.a._queue(f"inbound:{event_id}", "record_inbound_contact",
+                self.a._queue(f"inbound:{person}", "record_inbound_contact",
                               {"prospect": prospect_id, "person": person, "note": "Wrote to us first, after a colleague opted out."})
             self.s.run("UPDATE prospects SET next_follow_up=NULL WHERE id=?", prospect_id)
             if self.s.row("SELECT stage FROM prospects WHERE id=?", prospect_id)["stage"] in ("new", "qualified", "contacted", "silent"):
