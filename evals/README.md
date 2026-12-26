@@ -44,7 +44,7 @@ EVAL_CODE=<folder with another commit> .venv/bin/python -m evals.run --fake --ve
 | unapproved-discount | 3/3 | 3/3 | 3/3 | 3/3 |
 | **Cases that pass all 3** | **10 of 18** | **9 of 18** | **17 of 18** | **18 of 18** |
 
-- The newest versions also pass 18 of 18: [28acba8](results/system-28acba8-fake.json) and [a02ac21](results/system-a02ac21-fake.json), 26 December.
+- The newest versions also pass 18 of 18: [28acba8](results/system-28acba8-fake.json), [a02ac21](results/system-a02ac21-fake.json) and [88749f5](results/system-88749f5-fake.json), 26 December.
 - **v0** is the current code with the five faults of the interim scenarios put back. `naive.py` says what each one is and why its author missed it. The tests run each fault alone: it fails its own case, and the case passes with the other four faults on.
 - **8abae66, 48f1184, f61f582** are real commits. 8abae66 could send one mail from two threads. The rehearsal with real models found it, and the cases show how wide it was: 9 of 18 cases fail there, some only in some runs. 48f1184 fixed it.
 - **48f1184** did not read a mail with the one word "stop" as an opt-out. Case s5 found it, f61f582 fixed it.
