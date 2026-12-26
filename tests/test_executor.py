@@ -194,7 +194,7 @@ def test_order_waits_goes_out_once_and_only_a_yes_counts(tmp_path):
 
 def test_the_second_reader_knows_the_state_of_the_readers_own_order(tmp_path):
     order = {"kind": "change", "product_ref": "svc-returns", "request_text": "A return without a receipt goes to a person."}
-    ex = build(tmp_path, {"pilot_agreed": [say(("order_pilot", order), mail("It waits for the owner."))],
+    ex = build(tmp_path, {"pilot_agreed": [say(("order_pilot", order))], "reply": [say(mail("It waits for the owner."))],
                           "pilot_status": [say(mail("Your change is accepted."))]})
     read = []
     ex.models.checker = lambda text: read.append(text) or []
@@ -202,11 +202,44 @@ def test_the_second_reader_knows_the_state_of_the_readers_own_order(tmp_path):
     ex.s.run("DELETE FROM events")
     ex.add_event("a1", "pilot_agreed", "p1", {"person": "hana"})
     ex.drain()
+    talk(ex, "Where is my order?", "m2")
+    ex.drain()
     assert "order for a change to svc-returns is written and waits for the owner" in read[0] and "is accepted" not in read[0]
     ex.add_event("d1", "owner_decision", None, {"approval_id": "change:p1:a1", "decision": "approve"})
     ex.drain()
     assert "order for a change to svc-returns is accepted. The owner approved it" in read[1] and "waits for the owner" not in read[1]
     assert ex.p.order_news("p2") == []
+
+
+def test_a_draft_that_is_renamed_during_a_flush_does_not_stop_the_flush(tmp_path):
+    ex = build(tmp_path)
+    for key in ("a", "b"):
+        ex.s.insert("outbox", key=key, tool="tell_owner", args='{"text": "x"}', state="intent", at="2026-12-23T08:00:00Z")
+    real = ex.a._deliver
+
+    def first_then_rename(key, late=False):
+        if key == "a":
+            ex.s.run("UPDATE outbox SET key='b~old1', state='void' WHERE key='b'")
+        return real(key, late)
+
+    ex.a._deliver = first_then_rename
+    assert ex.a.flush() == 1 and [state(ex, k) for k in ("a", "b~old1")] == ["confirmed", "void"]
+
+
+def test_an_order_brings_one_mail_and_a_question_before_it_still_leaves(tmp_path):
+    """Live runs of s1: the agent wrote "it waits for the owner" and, minutes later, "it is accepted"."""
+    order = ("order_pilot", {"kind": "new_product", "request_text": "A tool that routes orders."})
+    ex = build(tmp_path, {"pilot_agreed": [say(mail("Who may see the orders?")), say(order, mail("It waits for the owner."), done=False), say()],
+                          "pilot_status": [say(mail("Your order is accepted."))]})
+    talk(ex)
+    ex.s.run("DELETE FROM events")
+    for i in (1, 2):
+        ex.add_event(f"a{i}", "pilot_agreed", "p1", {"person": "hana"})
+        ex.drain()
+    assert "they hear from you when it is accepted" in outcomes(ex)
+    ex.add_event("d1", "owner_decision", None, {"approval_id": "pilot:p1:delivery-harness", "decision": "approve"})
+    ex.drain()
+    assert [m["args"]["body"] for m in ex.service.seen("send_message")] == ["Who may see the orders?", "Your order is accepted."]
 
 
 def test_an_order_that_is_not_accepted_is_not_a_pilot(tmp_path):

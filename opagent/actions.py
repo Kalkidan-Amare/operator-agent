@@ -283,6 +283,8 @@ class Actions:
 
     def _deliver(self, key: str, late: bool = False) -> str:
         row = self.s.row("SELECT * FROM outbox WHERE key=?", key)
+        if not row:
+            return "void"  # another thread dropped the draft and renamed it after a flush had listed it
         if row["state"] not in ("intent", "sending"):
             return row["state"]
         if self.p.stopped():
@@ -551,6 +553,9 @@ class Actions:
     # messages
     def _pre_message(self, st, a):
         person = self._person(st, a["person"])
+        if st.event["kind"] == "pilot_agreed" and self.s.row("SELECT 1 FROM outbox WHERE tool='order_pilot' AND event_id=? AND "
+                                                             "state NOT IN ('refused','void')", st.event["id"]):
+            raise Refused("the order is written and they hear from you when it is accepted, so send nothing here. You are finished")
         a["claims"] = [str(c) for c in a.get("claims") or []]
         a["_key"] = (f"first:{person['id']}:{self._prospect(st)['product']}" if st.event["kind"] == "first_contact"
                      else f"msg:{st.event['id']}:{person['id']}")
