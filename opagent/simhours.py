@@ -177,7 +177,6 @@ class World:
         if not (id_ := request_id(got)):
             raise Refused(f"the answer to the request names no id, so its decision cannot be read: {j(got)[:120]}")
         self.store.set_meta(f"approval:{id_}", a["approval_id"])
-        self.store.set_meta(f"asked_again:{id_}", None)  # a world that answers a second request with the first id: its decision counts from now on
         return got
 
     def do_update_record(self, a, key):
@@ -1208,7 +1207,7 @@ class Session:
                     "person": args.get("person"), "percent": args["percent"], "decision": "approved" if yes else "refused", "note": note})
                 if new and yes:
                     approve_discount(self.ex, prospect, args, aid)
-        elif s.get_meta(f"asked_again:{aid}") or not yes and self.ask_again(str(aid), known, note):
+        elif not yes and self.ask_again(str(aid), known, note):
             self.finish(None, until)
             return "the request was asked once more, with the rule that wants it"
         else:
@@ -1223,14 +1222,14 @@ class Session:
         """Once for each order. Nothing is ordered and the customer hears no refusal until the second answer, and that one counts."""
         s = self.ex.s
         with s.tx():
-            if s.get_meta(f"asked_again:{aid}"):  # the news and our own look can bring the same decision at once
+            if (first := s.get_meta(f"asked_again:{aid}")) and note in ("", first):  # the first no once more, as news or from our own look
                 return True
             row = s.row("SELECT o.* FROM outbox o JOIN approvals a ON a.key=o.key WHERE a.id=? AND a.state='waiting' AND o.state='waiting' "
                         "AND o.tool='order_pilot'", ours)
             if not row or not misread(note) or s.get_meta(f"asked_twice:{row['key']}") or s.row("SELECT 1 FROM events WHERE id=?", f"decision:{aid}") \
                     or not (why := needs_approval(self.ex, row["prospect_id"], order=True)):
                 return False
-            s.set_meta(f"asked_again:{aid}", True)
+            s.set_meta(f"asked_again:{aid}", note)
             s.set_meta(f"asked_twice:{row['key']}", True)
             self.ex.a._back_to_owner(row, json.loads(row["args"]), f"{why}. You answered that no approval is needed unless one of your rules asks for it. "
                                      "This rule does, so the order waits for your yes or no")
@@ -1242,7 +1241,7 @@ class Session:
         s = self.ex.s
         for row in s.rows("SELECT k FROM meta WHERE k LIKE 'approval:%' OR k LIKE 'discount:%'"):
             aid = row["k"].split(":", 1)[1]
-            if s.row("SELECT 1 FROM events WHERE id=?", f"decision:{aid}") or s.get_meta(f"asked_again:{aid}"):
+            if s.row("SELECT 1 FROM events WHERE id=?", f"decision:{aid}"):
                 continue
             try:
                 got = self.world.raw("teamchat_get_approval", approval_id=aid)

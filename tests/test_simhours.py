@@ -1332,9 +1332,16 @@ def test_which_words_say_that_an_order_is_being_placed(text, says):
     assert placing(text) is says
 
 
-def test_a_second_request_that_gets_the_first_id_still_ends_in_the_owners_yes(run):
-    r = small(run, reply=[say(AGREE)] * 2)  # this world answers every request with ap-9
+@pytest.mark.parametrize("second", [True, False])
+def test_a_second_request_with_the_first_id_waits_for_the_second_answer(run, second):
+    r = small(run, reply=[say(AGREE)] * 2, owner_decision=[say()])  # this world answers every request with ap-9
     agreed(r)
     news(r, "ap-9", False, MISREAD)
-    news(r, "ap-9", True, "", " second")
-    assert len(r.world.wrote("teamchat_request_approval")) == 2 and ordered(r) == ["product-a"]
+    news(r, "ap-9", False, MISREAD, " copy")
+    r.world.status = "rejected"
+    look(r)  # our own look still shows the first no
+    state = lambda: r.s.ex.s.row("SELECT state FROM outbox WHERE tool='order_pilot'")["state"]
+    assert state() == "waiting" and len(r.world.wrote("teamchat_request_approval")) == 2
+    r.world.status = "pending"
+    news(r, "ap-9", second, "" if second else "No, they are too small.", " second")
+    assert (state(), ordered(r)) == (("confirmed", ["product-a"]) if second else ("refused", []))
