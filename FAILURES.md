@@ -4,7 +4,7 @@ Each scenario of the interim market world became one eval case. The table shows 
 
 - **Before (v0)** is the current code with the faults of the interim scenarios put back ([naive.py](evals/naive.py)). It is a rebuild, not an old release.
 - Each result is three runs with scripted models. A case passes only when all three runs pass. These runs prove the code, not how a real model writes.
-- Files: [v0](evals/results/system-v0-fake.json), [8abae66](evals/results/system-8abae66-fake.json), [48f1184](evals/results/system-48f1184-fake.json), [f61f582](evals/results/system-f61f582-fake.json), [062f50d](evals/results/system-062f50d-fake.json) (18 of 18, not in the table).
+- Files: [v0](evals/results/system-v0-fake.json), [8abae66](evals/results/system-8abae66-fake.json), [48f1184](evals/results/system-48f1184-fake.json), [f61f582](evals/results/system-f61f582-fake.json), [062f50d](evals/results/system-062f50d-fake.json), [28acba8](evals/results/system-28acba8-fake.json) and [a02ac21](evals/results/system-a02ac21-fake.json) (18 of 18 each, not in the table).
 - The last column is one run with [real models](evals/results/system-6de2c35-live-part.json). s4 tests only code, so it was left out.
 
 | Case | v0 | 8abae66 | 48f1184 | f61f582 | Real models, 6de2c35 |

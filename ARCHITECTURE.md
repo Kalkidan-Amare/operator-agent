@@ -43,8 +43,20 @@ from the approved template, and follow-ups, due promises and order states are ch
 | No agent for opt-outs, first mails, timing | Code does it the same way each time and at no cost |
 
 A `solo` record holds the tools and words of all five agents. The boundary set in [evals](evals/README.md) can run both sides on
-the same frozen cases. The live comparison has not been run yet. So this split rests on the reasons above, not on a
-measurement ([CLAIMS.md](CLAIMS.md), gap 4).
+the same 12 frozen cases. Live, one run each:
+
+| Cases for | Five agents | One agent |
+|---|---|---|
+| Research and outreach (b01 to b03) | 1 of 3 | 2 of 3 |
+| Conversation (b04 to b06) | 3 of 3 | 2 of 3 |
+| Pilot (b07 to b09) | 0 of 3 | 1 of 3 |
+| Lead (b10 to b12) | 3 of 3 | 2 of 3 |
+| **All** | **7 of 12** | **7 of 12** |
+| Tokens in, cost at list prices | 77,708, 0.0303 USD | 161,608, 0.0561 USD |
+
+Our rule was set before: keep the split if it wins, or ties with fewer tokens. It ties with about half the tokens, so it
+stays. The one agent also wrote to a company that the owner had just blocked (b11). The pilot split has no measured gain
+yet. 12 cases once are a direction, not a proof ([CLAIMS.md](CLAIMS.md), gap 4).
 
 ## How runs persist and resume
 All state is in one SQLite file ([store.py](opagent/store.py)). After each model answer and each action the run saves its

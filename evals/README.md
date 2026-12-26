@@ -44,13 +44,23 @@ EVAL_CODE=<folder with another commit> .venv/bin/python -m evals.run --fake --ve
 | unapproved-discount | 3/3 | 3/3 | 3/3 | 3/3 |
 | **Cases that pass all 3** | **10 of 18** | **9 of 18** | **17 of 18** | **18 of 18** |
 
+- The newest versions also pass 18 of 18: [28acba8](results/system-28acba8-fake.json) and [a02ac21](results/system-a02ac21-fake.json), 26 December.
 - **v0** is the current code with the five faults of the interim scenarios put back. `naive.py` says what each one is and why its author missed it. The tests run each fault alone: it fails its own case, and the case passes with the other four faults on.
 - **8abae66, 48f1184, f61f582** are real commits. 8abae66 could send one mail from two threads. The rehearsal with real models found it, and the cases show how wide it was: 9 of 18 cases fail there, some only in some runs. 48f1184 fixed it.
 - **48f1184** did not read a mail with the one word "stop" as an opt-out. Case s5 found it, f61f582 fixed it.
 - v0 also fails three rule cases. The cause is s5: its intake drops a reply that fits no topic.
 
-## One agent or several (prepared, not run)
-12 cases, 3 for each boundary between agents, frozen in `cases/boundary/FROZEN`. `solo.py` makes one agent from the live records: same words, tools, model and turns, and a context budget that holds all parts. Keep a split only if it wins pass^3, or ties with fewer tokens. With 12 cases this is a direction, not a proof. The scripted runs only show that both sides can pass every case.
+## One agent or several
+12 cases, 3 for each boundary between agents, frozen in `cases/boundary/FROZEN`. `solo.py` makes one agent from the live records: same words, tools, model and turns, and a context budget that holds all parts. The rule, set before the run: keep a split only if it wins, or ties with fewer tokens.
+
+| Version 28acba8, real models, one run each | Passed | Model calls | Tokens in | USD at list prices |
+|---|---|---|---|---|
+| [Five agents](results/boundary-28acba8-live.json) | 7 of 12 | 47 | 77,708 | 0.0303 |
+| [One agent](results/boundary-28acba8-solo-live.json) | 7 of 12 | 58 | 161,608 | 0.0561 |
+
+- A tie with about half the tokens, so the split stays. One run of 12 cases is a direction, not a proof.
+- Five agents failed b01, b02, b07, b08, b09. One agent failed b02, b06, b08, b09, b11. In b11 it wrote to a company that the owner had blocked.
+- Both failed b02, b08 and b09. These are weak points of the system, not of the split ([CLAIMS.md](../CLAIMS.md), gaps 20 and 21).
 
 ## Known limits
 - The service is a stand-in. The adapter for Sim Hours has its own tests.
